@@ -7633,8 +7633,10 @@ function updateRecipeSavePreview(index) {
     };
     const servingsValue = Math.max(1, Number(ideaRecipeDrafts[index].servings) || 1);
     const portionValue = String(ideaRecipeDrafts[index].portion).trim() || "portion";
+    const calorieInfo = mealIdeaCalories({ingredients:getMealIdeaIngredients(index)});
+    const calorieText = calorieInfo.complete ? ` · About ${Math.round(calorieInfo.total / servingsValue)} calories per serving` : " · Calories unavailable for some ingredients";
     const preview = document.getElementById(`idea-batch-preview-${index}`);
-    if (preview) preview.textContent = `About ${formatCarbs(mealIdeaNutrition(mealIdeas[index], index) / servingsValue)}g carbs per ${servingsValue} ${recipePortionLabel(portionValue, servingsValue)}`;
+    if (preview) preview.textContent = `About ${formatCarbs(mealIdeaNutrition(mealIdeas[index], index) / servingsValue)}g carbs per ${servingsValue} ${recipePortionLabel(portionValue, servingsValue)}${calorieText}`;
 }
 function saveMealIdeaRecipe(index) {
     const name = (document.getElementById(`idea-recipe-name-${index}`)?.value || ideaRecipeDrafts[index]?.name || mealIdeas[index].name).trim() || mealIdeas[index].name;

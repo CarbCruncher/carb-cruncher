@@ -3507,6 +3507,9 @@ function getFoodServings(food) {
 
     if (tablespoonServing) {
         const tablespoonCarbs = Number(tablespoonServing.carbs);
+        const tablespoonCalories = tablespoonServing.calories == null
+            ? null
+            : Number(tablespoonServing.calories);
 
         const cupOptions = [
             { label: "1/4 cup", tablespoons: 4 },
@@ -3536,7 +3539,10 @@ function getFoodServings(food) {
                         option.tablespoons,
                     carbs: Number(
                         (tablespoonCarbs * option.tablespoons).toFixed(1)
-                    )
+                    ),
+                    calories: Number.isFinite(tablespoonCalories)
+                        ? Number((tablespoonCalories * option.tablespoons).toFixed(1))
+                        : null
                 });
             }
         }
@@ -6293,7 +6299,11 @@ item.carbsPerServing =
     serving.carbs;
 
 item.caloriesPerServing =
-    serving.calories == null ? null : Number(serving.calories);
+    serving.calories == null
+        ? (serving.label === food.serving && food.calories != null && Number.isFinite(Number(food.calories))
+            ? Number(food.calories)
+            : null)
+        : Number(serving.calories);
 
     saveData();
 

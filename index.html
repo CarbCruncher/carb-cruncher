@@ -3672,6 +3672,21 @@ function getUniqueMealServings(food) {
         }
     }
 
+    // Preserve every exact food-database serving so Quick Lookup selections
+    // remain selectable when the food is added to Build a Meal.
+    for (const serving of servings) {
+        const alreadyIncluded = choices.some(choice => choice.originalLabel === serving.label);
+        if (!alreadyIncluded) {
+            addChoice(
+                String(serving.label || "1 serving"),
+                Number(serving.carbs),
+                serving.label,
+                /\\(estimate\\)/i.test(String(serving.label || "")),
+                serving.calories
+            );
+        }
+    }
+
     return choices;
 }
 

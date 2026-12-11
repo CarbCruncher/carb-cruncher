@@ -6881,6 +6881,30 @@ function mealIdeaNutrition(idea, index) {
         return sum + Number(serving ? serving.carbs : food?.carbs || 0) * quantity;
     }, 0);
 }
+function mealIdeaCalories(idea) {
+    const ingredients = Array.isArray(idea?.ingredients) ? idea.ingredients : [];
+    let total = 0;
+    let complete = ingredients.length > 0;
+    for (const item of ingredients) {
+        const quantity = Number(item.quantity) > 0 ? Number(item.quantity) : 1;
+        let calories = null;
+        if (item?.custom === true) {
+            calories = item.caloriesPerServing == null ? null : Number(item.caloriesPerServing);
+        } else {
+            const food = foods.find(entry => entry.name === item.food);
+            if (food && Number.isFinite(Number(item.ounces)) && item.ounces !== "" && food.caloriesPerOunce != null) {
+                calories = Number(food.caloriesPerOunce) * Number(item.ounces);
+            } else {
+                const serving = food && getFoodServings(food).find(entry => entry.label === item.label);
+                if (serving && serving.calories != null) calories = Number(serving.calories);
+                else if (!serving && food?.calories != null) calories = Number(food.calories);
+            }
+        }
+        if (calories == null || !Number.isFinite(calories)) complete = false;
+        else total += calories * quantity;
+    }
+    return {total:complete ? total : null,subtotal:total,complete};
+}
 function isDrinkRecipeIngredient(item) {
     if (item?.isDrink === true) return true;
     return foods.find(food => food.name === item?.food)?.category === "Drinks";
@@ -7229,7 +7253,9 @@ function updateSavedRecipeDraftMeta(id, field, value) {
         const servings = Math.max(1, Number(draft.servings) || 1);
         const portion = String(draft.portion || "plate");
         const total = savedRecipeDraftCarbs(id);
-        preview.textContent = `Batch total: ${formatCarbs(total)}g · About ${formatCarbs(savedRecipeDraftPlateCarbs(id) / servings)}g per ${servings} ${recipePortionLabel(portion, servings)}`;
+        const calories = mealIdeaCalories({ingredients:draft.ingredients});
+        const calorieText = calories.complete ? Math.round(calories.total) + " cal batch · " + Math.round(calories.total / servings) + " cal per serving" : "Calories incomplete · recorded subtotal " + Math.round(calories.subtotal) + " cal";
+        preview.textContent = `Batch total: ${formatCarbs(total)}g · About ${formatCarbs(savedRecipeDraftPlateCarbs(id) / servings)}g per ${servings} ${recipePortionLabel(portion, servings)} · ${calorieText}`;
     }
 }
 function updateSavedRecipeDraftIngredient(id, ingredientIndex, field, value) {
@@ -7311,10 +7337,13 @@ function addCustomSavedRecipeIngredient(id) {
     const nameInput = document.getElementById(`saved-recipe-custom-name-${id}`);
     const servingInput = document.getElementById(`saved-recipe-custom-serving-${id}`);
     const carbsInput = document.getElementById(`saved-recipe-custom-carbs-${id}`);
+    const caloriesInput = document.getElementById(`saved-recipe-custom-calories-${id}`);
 
     const name = String(nameInput?.value || "").trim();
     const label = String(servingInput?.value || "").trim();
     const carbs = Number(carbsInput?.value);
+    const caloriesText = String(caloriesInput?.value || "").trim();
+    const calories = caloriesText === "" ? null : Number(caloriesText);
 
     if (!name) {
         nameInput?.setCustomValidity("Enter an ingredient name.");
@@ -7333,6 +7362,11 @@ function addCustomSavedRecipeIngredient(id) {
         carbsInput?.reportValidity();
         return;
     }
+    if (calories !== null && (!Number.isFinite(calories) || calories < 0)) {
+        caloriesInput?.setCustomValidity("Enter a valid calorie amount, or leave it blank.");
+        caloriesInput?.reportValidity();
+        return;
+    }
 
     const draft = getSavedRecipeDraft(id);
 
@@ -7341,6 +7375,7 @@ function addCustomSavedRecipeIngredient(id) {
         label: label,
         quantity: 1,
         carbsPerServing: carbs,
+        ...(calories !== null ? {caloriesPerServing:calories} : {}),
         custom: true,
         isDrink: false
     });
@@ -7362,13 +7397,16 @@ function commitSavedRecipeDraft(id, asNew) {
     const ingredients = draft.ingredients.map(item => ({...item}));
     const totalCarbs = mealIdeaNutrition({ingredients});
     const plateCarbs = mealIdeaPlateNutrition({ingredients});
+    const calorieInfo = mealIdeaCalories({ingredients});
+    const totalCalories = calorieInfo.complete ? calorieInfo.total : null;
     if (asNew) {
-        savedRecipes.push({id:`${Date.now()}-${Math.random().toString(36).slice(2,8)}`,name,ingredients,totalCarbs,plateCarbs,servings,portion,category,instructions,photoData:original.photoData || "",createdAt:new Date().toISOString(),copiedFrom:key});
+        savedRecipes.push({id:`${Date.now()}-${Math.random().toString(36).slice(2,8)}`,name,ingredients,totalCarbs,plateCarbs,totalCalories,servings,portion,category,instructions,photoData:original.photoData || "",createdAt:new Date().toISOString(),copiedFrom:key});
     } else {
         original.name=name;
         original.ingredients=ingredients;
         original.totalCarbs=totalCarbs;
         original.plateCarbs=plateCarbs;
+        original.totalCalories=totalCalories;
         original.servings=servings;
         original.portion=portion;
         original.category=category;
@@ -8062,6 +8100,7 @@ function openMyCruncher() {
                     const portion = (draft ? draft.portion : recipe.portion) || "plate";
                     const category = (draft ? draft.category : recipe.category) || (Number.isInteger(recipe.autoIdeaIndex) ? mealIdeas[recipe.autoIdeaIndex]?.category : "Dinner") || "Dinner";
                     const total = draft ? savedRecipeDraftCarbs(id) : Number(recipe.totalCarbs) || 0;
+                    const calorieInfo = mealIdeaCalories({ingredients});
                     const plateTotal = draft ? savedRecipeDraftPlateCarbs(id) : (recipe.plateCarbs === undefined ? mealIdeaPlateNutrition({ingredients}) : Number(recipe.plateCarbs) || 0);
                     const portionOptions = ["plate","bowl","serving"].map(option=>`<option value="${option}" ${(String(portion).toLowerCase()==="bowl/plate"?"plate":String(portion).toLowerCase())===option?'selected':''}>${option}</option>`).join("");
                     const editor = draft ? `<div class="my-recipe-editor" onclick="event.stopPropagation()" style="margin-top:14px;padding-top:14px;border-top:1px solid #D9E1D1;">
@@ -8280,6 +8319,15 @@ function openMyCruncher() {
             oninput="this.setCustomValidity('')"
             style="width:105px;padding:9px;border:1px solid #C8D3C0;border-radius:9px;font:inherit;"
         >
+        <input
+            id="saved-recipe-custom-calories-${escapeQuotes(id)}"
+            type="number"
+            min="0"
+            step="1"
+            placeholder="Calories (optional)"
+            oninput="this.setCustomValidity('')"
+            style="width:125px;padding:9px;border:1px solid #C8D3C0;border-radius:9px;font:inherit;"
+        >
 
         <button
             type="button"
@@ -8315,7 +8363,7 @@ function openMyCruncher() {
                     return `<article class="idea-card my-recipe-card ${draft?'my-recipe-card-editing':''}">
                         <button type="button" class="my-recipe-remove" aria-label="Remove recipe" onclick="event.stopPropagation();deleteSavedRecipe('${escapeQuotes(id)}')">×<span class="remove-tooltip" role="tooltip">Remove</span></button>
                         <div class="idea-photo">${recipe.photoData?`<img src="${escapeHTML(recipe.photoData)}" alt="Saved photo for ${escapeHTML(recipe.name)}" loading="lazy">`:`<div role="img" aria-label="No recipe photo" style="height:100%;display:flex;align-items:center;justify-content:center;color:#687064;font-size:14px;font-weight:800;">Add your own meal photo</div>`}</div>
-                        <div class="idea-card-summary"><div style="color:#718064;font-size:11px;font-weight:800;margin-bottom:3px;">${escapeHTML(category)}</div><h3>${escapeHTML(recipe.name)}</h3><strong>About ${formatCarbs(plateTotal/servings)}g carbs per ${escapeHTML(servings===1?portion:portion.replace(/s$/i,""))}</strong><div style="margin-top:6px;color:#687064;font-size:12px;line-height:1.4;">Batch: ${servings} ${escapeHTML(recipePortionLabel(portion,servings))} · ${formatCarbs(total)}g carbs</div></div>
+                        <div class="idea-card-summary"><div style="color:#718064;font-size:11px;font-weight:800;margin-bottom:3px;">${escapeHTML(category)}</div><h3>${escapeHTML(recipe.name)}</h3><strong>About ${formatCarbs(plateTotal/servings)}g carbs per ${escapeHTML(servings===1?portion:portion.replace(/s$/i,""))}</strong><div style="margin-top:6px;color:#687064;font-size:12px;line-height:1.4;">Batch: ${servings} ${escapeHTML(recipePortionLabel(portion,servings))} · ${formatCarbs(total)}g carbs</div><div style="margin-top:5px;color:#3F6F2A;font-size:12px;font-weight:800;">${calorieInfo.complete ? Math.round(calorieInfo.total) + " cal batch · " + Math.round(calorieInfo.total/servings) + " cal per serving" : "Calories incomplete · recorded subtotal " + Math.round(calorieInfo.subtotal) + " cal"}</div></div>
                       <div class="idea-card-actions" onclick="event.stopPropagation();"><button type="button" onclick="toggleSavedRecipeEditor('${escapeQuotes(id)}')" style="border:0;background:#3F6F2A;color:white;border-radius:9px;padding:8px 11px;font-size:12px;font-weight:800;cursor:pointer;">${draft?"Close editor":"Customize"}</button><label style="position:relative;display:inline-flex;align-items:center;border:1px solid #C8D3C0;background:#FFFDF7;color:#294A1D;border-radius:9px;padding:7px 10px;font-size:12px;font-weight:800;cursor:pointer;">📷 ${recipe.photoData ? "Change photo" : "Add photo"}<input type="file" accept="image/*" aria-label="Add or change picture for ${escapeHTML(recipe.name)}" onchange="saveSavedRecipePicture('${escapeQuotes(id)}',this.files?.[0])" style="position:absolute;width:1px;height:1px;opacity:0;"></label></div>
                         ${editor}
                     </article>`;

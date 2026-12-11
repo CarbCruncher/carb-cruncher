@@ -6136,7 +6136,7 @@ function renderCookAsYouGoIngredients() {
     const totalContainer =
         document.getElementById("cookAsYouGoTotal");
 
-    if (!container || !totalContainer) ;
+    if (!container || !totalContainer) return;
 
     if (!cookAsYouGoIngredients.length) {
 
@@ -6281,37 +6281,6 @@ const selectedServingKey = selectedServing?.key || "";
         `setCookQuantityParts(${index})`
     )}
 
-        <div style="
-            font-size:12px;
-            color:#687064;
-            font-weight:800;
-            margin-bottom:5px;
-        ">
-            Quantity
-        </div>
-
-        <select
-            onchange="
-                setCookQuantity(
-                    ${index},
-                    this.value
-                )
-            "
-            style="
-                width:100%;
-                padding:11px;
-                border:2px solid #B8C9A5;
-                border-radius:16px;
-                background:white;
-                color:#294A1D;
-                font-family:Nunito,sans-serif;
-                font-weight:800;
-                font-size:14px;
-            "
-        >
-            ${createQuantityOptions(ingredient.quantity)}
-        </select>
-
     </div>
 
 
@@ -6434,6 +6403,7 @@ const selectedServingKey = selectedServing?.key || "";
             >
                 Save Recipe
             </button>
+            ${appPreferences.diaryEnabled ? `<button type="button" onclick="recordCookAsYouGoToDiary()" style="display:block;width:100%;margin-top:12px;padding:13px 16px;border:1px solid #3F6F2A;border-radius:13px;background:#FFFDF7;color:#294A1D;font-family:Nunito,sans-serif;font-size:16px;font-weight:800;cursor:pointer;">Add to Diary</button><p id="cookAsYouGoDiaryStatus" role="status" aria-live="polite" style="margin:8px 0 0;color:#294A1D;font-size:14px;font-weight:700;"></p>` : ""}
 
             <p
                 id="cookAsYouGoSaveStatus"
@@ -7285,7 +7255,7 @@ function renderMeal() {
                 <select id="diaryMealType" style="width:100%;padding:10px;border:1px solid #C8D3C0;border-radius:10px;background:white;font:inherit;">
                     ${["Meal","Breakfast","Lunch","Dinner","Snack"].map(type=>`<option value="${type}" ${type===selectedDiaryMealType?"selected":""}>${type}</option>`).join("")}
                 </select>
-                <button type="button" onclick="recordMealToDiary()" style="width:100%;margin-top:10px;padding:12px;border:0;border-radius:12px;background:#3F6F2A;color:white;font:inherit;font-weight:800;cursor:pointer;">Save to Diary</button>
+                <button type="button" onclick="recordMealToDiary()" style="width:100%;margin-top:10px;padding:12px;border:0;border-radius:12px;background:#3F6F2A;color:white;font:inherit;font-weight:800;cursor:pointer;">Add to Diary</button>
                 <p id="diarySaveStatus" role="status" aria-live="polite" style="color:#596454;font-size:12px;margin:8px 0 0;"></p>
             </div>` : "";
     }
@@ -7358,6 +7328,24 @@ function saveFoodDiaryEntry(mealType, items) {
 
     localStorage.setItem("carbCruncherDiary", JSON.stringify(foodDiaryEntries));
     return true;
+}
+
+function recordCookAsYouGoToDiary() {
+    if (!appPreferences.diaryEnabled || !cookAsYouGoIngredients.length) return;
+
+    const items = cookAsYouGoIngredients.map(ingredient => {
+        const quantity = Number(ingredient.quantity) || 1;
+        return {
+            food: ingredient.name,
+            portion: `${quantity} × ${ingredient.servingLabel || "serving"}`,
+            carbs: Number(ingredient.carbsPerServing) * quantity
+        };
+    });
+
+    if (!saveFoodDiaryEntry("Meal", items)) return;
+
+    const status = document.getElementById("cookAsYouGoDiaryStatus");
+    if (status) status.textContent = "Added to My Food Diary.";
 }
 
 function recordSavedRecipeToDiary(id, statusId) {
@@ -9092,7 +9080,7 @@ ${ideaExpanded ? `
             <button type="button" onclick="event.stopPropagation();saveMealIdeaRecipe(${idea.index})" style="border:0;background:#E4EBDD;color:#294A1D;border-radius:9px;padding:8px 11px;font-size:12px;font-weight:800;cursor:pointer;">
                 Save to My Recipes
             </button>
-            ${appPreferences.diaryEnabled ? `<button type="button" onclick="event.stopPropagation();recordMealIdeaToDiary(${idea.index},'idea-diary-status-${idea.index}')" style="border:0;background:#E4EBDD;color:#294A1D;border-radius:9px;padding:8px 11px;font-size:12px;font-weight:800;cursor:pointer;">Save to Diary</button><span id="idea-diary-status-${idea.index}" role="status" aria-live="polite" style="color:#596454;font-size:12px;"></span>` : ""}
+            ${appPreferences.diaryEnabled ? `            <button type="button" onclick="event.stopPropagation();recordMealIdeaToDiary(${idea.index},'idea-diary-status-${idea.index}')" style="border:0;background:#E4EBDD;color:#294A1D;border-radius:9px;padding:8px 11px;font-size:12px;font-weight:800;cursor:pointer;">Add to Diary</button><span id="idea-diary-status-${idea.index}" role="status" aria-live="polite" style="color:#596454;font-size:12px;"></span>` : ""}
         </div>
     </div>
 ` : ""}
@@ -9168,7 +9156,7 @@ function renderSavedRecipeIdeaCards(categoryFilter = "All") {
             const actions = cardOpen
                 ? `<div class="idea-card-actions" onclick="event.stopPropagation();">
                     <button type="button" onclick="toggleSavedRecipeEditor('${escapeQuotes(id)}')" style="border:0;background:#3F6F2A;color:white;border-radius:9px;padding:8px 11px;font-size:12px;font-weight:800;cursor:pointer;">Adjust recipe</button>
-                    ${appPreferences.diaryEnabled ? `<button type="button" onclick="recordSavedRecipeToDiary('${escapeQuotes(id)}','${diaryStatusId}')" style="border:0;background:#E4EBDD;color:#294A1D;border-radius:9px;padding:8px 11px;font-size:12px;font-weight:800;cursor:pointer;">Save to Diary</button><span id="${diaryStatusId}" role="status" aria-live="polite" style="color:#596454;font-size:12px;"></span>` : ""}
+                    ${appPreferences.diaryEnabled ? `<button type="button" onclick="recordSavedRecipeToDiary('${escapeQuotes(id)}','${diaryStatusId}')" style="border:0;background:#E4EBDD;color:#294A1D;border-radius:9px;padding:8px 11px;font-size:12px;font-weight:800;cursor:pointer;">Add to Diary</button><span id="${diaryStatusId}" role="status" aria-live="polite" style="color:#596454;font-size:12px;"></span>` : ""}
                     <label style="position:relative;display:inline-flex;align-items:center;border:1px solid #C8D3C0;background:#FFFDF7;color:#294A1D;border-radius:9px;padding:7px 10px;font-size:12px;font-weight:800;cursor:pointer;">
                         📷 ${recipe.photoData ? "Change photo" : "Add photo"}
                         <input type="file" accept="image/*" aria-label="Add or change picture for ${escapeHTML(recipe.name)}" onchange="saveSavedRecipePicture('${escapeQuotes(id)}',this.files?.[0])" style="position:absolute;width:1px;height:1px;opacity:0;">
@@ -9442,7 +9430,7 @@ function openMyCruncher() {
                     const portionOptions = ["plate","bowl","serving"].map(option=>`<option value="${option}" ${(String(portion).toLowerCase()==="bowl/plate"?"plate":String(portion).toLowerCase())===option?'selected':''}>${option}</option>`).join("");
                     const diaryStatusId = `my-recipe-diary-status-${encodeURIComponent(id).replaceAll("'", "%27")}`;
                     const diaryAction = appPreferences.diaryEnabled
-                        ? `<button type="button" onclick="recordSavedRecipeToDiary('${escapeQuotes(id)}','${diaryStatusId}')" style="border:0;background:#E4EBDD;color:#294A1D;border-radius:9px;padding:8px 11px;font-size:12px;font-weight:800;cursor:pointer;">Save to Diary</button><span id="${diaryStatusId}" role="status" aria-live="polite" style="color:#596454;font-size:12px;"></span>`
+                        ? `<button type="button" onclick="recordSavedRecipeToDiary('${escapeQuotes(id)}','${diaryStatusId}')" style="border:0;background:#E4EBDD;color:#294A1D;border-radius:9px;padding:8px 11px;font-size:12px;font-weight:800;cursor:pointer;">Add to Diary</button><span id="${diaryStatusId}" role="status" aria-live="polite" style="color:#596454;font-size:12px;"></span>`
                         : "";
                     const editor = draft ? `<div class="my-recipe-editor" onclick="event.stopPropagation()" style="margin-top:14px;padding-top:14px;border-top:1px solid #D9E1D1;">
                         <h4 style="margin:0 0 6px;color:#294A1D;">Customize recipe</h4><p style="margin:0 0 10px;color:#687064;font-size:12px;line-height:1.45;">Choose a serving size, then set how many you eat (for example, 3 crackers). Carb and calorie totals update for the batch and each plate.</p>

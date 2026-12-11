@@ -4219,12 +4219,15 @@ function getFoodServings(food) {
         }
 
         const parseServingLabel = label => {
-            const match = String(label || "").trim().match(/^(\d+\s+\d+\/\d+|\d+\/\d+|\d+(?:\.\d+)?|[¼½¾⅓⅔⅛⅜⅝⅞])\s*(.*)$/);
+            const match = String(label || "").trim().match(/^(\d+\s+\d+\/\d+|\d+\/\d+|\d+[¼½¾⅓⅔⅛⅜⅝⅞]|\d+(?:\.\d+)?|[¼½¾⅓⅔⅛⅜⅝⅞])\s*(.*)$/);
             if (!match) return null;
             const fractionValues = {"¼":0.25,"½":0.5,"¾":0.75,"⅓":1/3,"⅔":2/3,"⅛":0.125,"⅜":0.375,"⅝":0.625,"⅞":0.875};
             const quantityText = match[1].trim();
             let quantity;
-            if (fractionValues[quantityText] != null) {
+            const mixedUnicode = quantityText.match(/^(\d+)([¼½¾⅓⅔⅛⅜⅝⅞])$/);
+            if (mixedUnicode) {
+                quantity = Number(mixedUnicode[1]) + fractionValues[mixedUnicode[2]];
+            } else if (fractionValues[quantityText] != null) {
                 quantity = fractionValues[quantityText];
             } else if (quantityText.includes(" ")) {
                 const [whole,fraction] = quantityText.split(/\s+/);
@@ -4236,13 +4239,57 @@ function getFoodServings(food) {
             } else {
                 quantity = Number(quantityText);
             }
-            const descriptor = match[2].toLowerCase().replace(/[(),]/g," ").replace(/\bweight\b/g," ").replace(/\s+/g," ").trim();
-            return Number.isFinite(quantity) && quantity > 0 ? {quantity,descriptor} : null;
+
+            let rest = match[2].toLowerCase();
+            let type = "unit";
+            const explicitMeasure = rest.match(/\(([\d.]+)\s*(kg|g|oz|lb|ml)\)/i);
+            if (explicitMeasure) {
+                const value = Number(explicitMeasure[1]);
+                const unit = explicitMeasure[2].toLowerCase();
+                if (["kg","g","oz","lb"].includes(unit)) {
+                    type = "weight";
+                    quantity = value * ({kg:1000,g:1,oz:28.3495,lb:453.592}[unit]);
+                } else {
+                    type = "volume";
+                    quantity = value;
+                }
+                rest = rest.replace(explicitMeasure[0]," ");
+            } else {
+                const units = [
+                    [/\b(?:cups?|c)\b/i,"volume",240],
+                    [/\b(?:tablespoons?|tbsp)\b/i,"volume",15],
+                    [/\b(?:teaspoons?|tsp)\b/i,"volume",5],
+                    [/\b(?:fluid ounces?|fl oz)\b/i,"volume",29.5735],
+                    [/\b(?:milliliters?|ml)\b/i,"volume",1],
+                    [/\b(?:ounces?|oz)\b/i,"weight",28.3495],
+                    [/\b(?:pounds?|lbs?)\b/i,"weight",453.592],
+                    [/\b(?:grams?|g)\b/i,"weight",1]
+                ];
+                for (const [pattern,unitType,factor] of units) {
+                    if (pattern.test(rest)) {
+                        type = unitType;
+                        quantity *= factor;
+                        rest = rest.replace(pattern," ");
+                        break;
+                    }
+                }
+            }
+
+            const descriptor = rest
+                .replace(/\([^)]*\)/g," ")
+                .replace(/\b(?:cups?|tablespoons?|tbsp|teaspoons?|tsp|fluid ounces?|fl oz|milliliters?|ml|ounces?|oz|pounds?|lbs?|grams?|g)\b/g," ")
+                .replace(/\bweight\b/g," ")
+                .replace(/\b(?:slices|eggs|cakes|dates|peppers|tortillas|breasts|ears|apples|bananas|potatoes|servings)\b/g,word=>({slices:"slice",eggs:"egg",cakes:"cake",dates:"date",peppers:"pepper",tortillas:"tortilla",breasts:"breast",ears:"ear",apples:"apple",bananas:"banana",potatoes:"potato",servings:"serving"}[word]||word))
+                .replace(/[(),]/g," ")
+                .replace(/\s+/g," ")
+                .trim();
+
+            return Number.isFinite(quantity) && quantity > 0 ? {quantity,type,descriptor} : null;
         };
 
         const baseServing = parseServingLabel(food.serving);
         const selectedServing = parseServingLabel(serving.label);
-        if (baseServing && selectedServing && baseServing.descriptor === selectedServing.descriptor) {
+        if (baseServing && selectedServing && baseServing.type === selectedServing.type && baseServing.descriptor === selectedServing.descriptor) {
             const scaledCalories = Number(food.calories) * selectedServing.quantity / baseServing.quantity;
             return {...serving, calories: Number(scaledCalories.toFixed(1))};
         }

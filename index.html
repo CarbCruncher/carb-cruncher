@@ -8143,6 +8143,7 @@ function openMyCruncher() {
                     <div style="color:#294A1D;font-weight:800;">${escapeHTML(item.food)}</div>
                     <div style="color:#687064;font-size:12px;margin-top:3px;">
                         ${escapeHTML(item.label)} · ${formatCarbs(Number(item.carbsPerServing)||0)}g carbs
+                        ${item.caloriesPerServing == null ? " · Calories not entered" : " · " + Math.round(Number(item.caloriesPerServing)) + " cal"}
                     </div>
                 </div>
                 <button

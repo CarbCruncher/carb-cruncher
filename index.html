@@ -3581,7 +3581,7 @@ function getUniqueMealServings(food) {
     const choices = [];
     const seen = new Set();
 
-    function addChoice(label, carbs, originalLabel, estimate = false) {
+    function addChoice(label, carbs, originalLabel, estimate = false, calories = null) {
         if (!Number.isFinite(carbs)) return;
 
         const key = label.toLowerCase();
@@ -3593,7 +3593,8 @@ function getUniqueMealServings(food) {
             label,
             carbs,
             originalLabel,
-            estimate
+            estimate,
+            calories: calories == null || !Number.isFinite(Number(calories)) ? null : Number(calories)
         });
     }
 
@@ -3609,7 +3610,9 @@ function getUniqueMealServings(food) {
             addChoice(
                 label.replace(/^\s*\d+(?:[./]\d+)?\s*/, "").trim() || label,
                 Number(serving.carbs),
-                serving.label
+                serving.label,
+                false,
+                serving.calories
             );
         }
     }
@@ -5831,6 +5834,7 @@ window.addSavedRecipeToMeal = function(recipeId) {
         name: recipe.name,
         servingLabel: "1 recipe",
         carbsPerServing: Number(recipe.totalCarbs) || 0,
+        caloriesPerServing: recipe.totalCalories == null ? null : Number(recipe.totalCalories),
         isDrink: false,
         quantity: 1,
         savedRecipeId: recipe.id,
@@ -5876,6 +5880,8 @@ function addFoodToMeal(name, servingLabel = null, carbsPerServing = null, quanti
         servingLabel: serving.originalLabel,
 
      carbsPerServing: carbsPerServing === null ? Number(serving.carbs) : Number(carbsPerServing),
+
+        caloriesPerServing: serving.calories == null ? null : Number(serving.calories),
 
         isDrink: food.category === "Drinks",
 
@@ -5930,6 +5936,8 @@ function renderMeal() {
         .map((item, index) => ({ item, index }))
         .sort((a, b) => Number(isDrinkMealItem(a.item)) - Number(isDrinkMealItem(b.item)));
     const totalCarbs = meal.reduce((sum, item) => sum + Number(item.carbsPerServing ?? item.carbs ?? 0) * Number(item.quantity || 1), 0);
+    const caloriesComplete = meal.every(item => item.caloriesPerServing != null && Number.isFinite(Number(item.caloriesPerServing)));
+    const totalCalories = meal.reduce((sum, item) => sum + (item.caloriesPerServing == null ? 0 : Number(item.caloriesPerServing) * Number(item.quantity || 1)), 0);
     const plateCarbs = meal.reduce((sum, item) => sum + (isDrinkMealItem(item) ? 0 : Number(item.carbsPerServing ?? item.carbs ?? 0) * Number(item.quantity || 1)), 0);
     const hasFoods = meal.some(item => !isDrinkMealItem(item));
 
@@ -6463,6 +6471,9 @@ const serving =
 
 item.carbsPerServing =
     serving.carbs;
+
+item.caloriesPerServing =
+    serving.calories == null ? null : Number(serving.calories);
 
     saveData();
 

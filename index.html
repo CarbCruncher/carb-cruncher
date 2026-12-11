@@ -7470,7 +7470,7 @@ function mealIdeaNutrition(idea, index) {
             if (perOunce !== null) return sum + perOunce * Number(item.ounces) * quantity;
         }
 
-        const serving = food && getFoodServings(food).find(entry => entry.label === item.label);
+        const serving = food && getUniqueMealServings(food).find(entry => entry.originalLabel === item.label || entry.label === item.label);
         return sum + Number(serving ? serving.carbs : food?.carbs || 0) * quantity;
     }, 0);
 }
@@ -7488,7 +7488,7 @@ function mealIdeaCalories(idea) {
             if (food && Number.isFinite(Number(item.ounces)) && item.ounces !== "" && food.caloriesPerOunce != null) {
                 calories = Number(food.caloriesPerOunce) * Number(item.ounces);
             } else {
-                const serving = food && getFoodServings(food).find(entry => entry.label === item.label);
+                const serving = food && getUniqueMealServings(food).find(entry => entry.originalLabel === item.label || entry.label === item.label);
                 if (serving && serving.calories != null) calories = Number(serving.calories);
                 else if (!serving && food?.calories != null) calories = Number(food.calories);
             }

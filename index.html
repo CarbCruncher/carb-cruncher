@@ -1402,6 +1402,38 @@
 
     </a>
 
+    <a
+        id="foodDiaryHomeOption"
+        href="#"
+        class="card card-idea"
+        style="display:none;"
+        onclick="openFoodDiary(); return false;"
+    >
+
+        <div class="card-text">
+
+            <span class="card-title">
+                My Food Diary
+            </span>
+
+            <span class="card-description">
+                Review saved meals and export your diary.
+            </span>
+
+        </div>
+
+        <div class="idea-area">
+
+            <img
+                src="./Nutrition%20label%20icon%20transparent.png"
+                alt="My Food Diary"
+                class="idea-image"
+            >
+
+        </div>
+
+    </a>
+
 </section>
 
 <div class="site-footer" style="padding:18px 12px 8px;text-align:center;">
@@ -2863,6 +2895,11 @@ let openSavedIdeaCardId = null;
 let appPreferences = JSON.parse(localStorage.getItem("carbCruncherPreferences")) || {name:"",recipeSaving:"ask",measurementStyle:"home",theme:"warm",fontSize:"normal",fontFamily:"nunito",excludedFoods:[],diaryEnabled:false,dataSharingConsent:false};
 appPreferences.fontFamily = appPreferences.fontFamily || "nunito";
 appPreferences.excludedFoods = Array.isArray(appPreferences.excludedFoods) ? appPreferences.excludedFoods : [...(appPreferences.avoidFish ? ["Fish"] : []), ...(appPreferences.avoidMushrooms ? ["Mushrooms"] : [])];
+function updateFoodDiaryHomeOption() {
+    const option = document.getElementById("foodDiaryHomeOption");
+    if (option) option.style.display = appPreferences.diaryEnabled ? "" : "none";
+}
+updateFoodDiaryHomeOption();
 const excludedFoodOptions = ["Peanuts","Tree nuts","Gluten / wheat","Eggs","Milk / dairy","Soy","Fish","Shellfish","Mushrooms","Corn","Sesame"];
 const excludedFoodTerms = {"Peanuts":["peanut"],"Tree nuts":["almond","cashew","walnut","pecan","pistachio","hazelnut","macadamia","tree nut"],"Gluten / wheat":["wheat","flour tortilla","bread","pasta","barley","rye","gluten"],"Eggs":["egg"],"Milk / dairy":["milk","cheese","yogurt","cream","butter","dairy"],"Soy":["soy","tofu","edamame"],"Fish":["fish","salmon","tuna","cod","tilapia","trout"],"Shellfish":["shrimp","crab","lobster","clam","oyster","mussel","shellfish"],"Mushrooms":["mushroom"],"Corn":["corn"],"Sesame":["sesame","tahini"]};
 let foodDiaryEntries = JSON.parse(localStorage.getItem("carbCruncherDiary")) || [];
@@ -2873,6 +2910,14 @@ let myRecipeCategory = "All";
 const savedRecipeDrafts = {};
 const savedRecipePhotoFeedback = {};
 const lookupQuantities = {};
+const lookupFractionOptions = [
+    { value: 0, label: "None" },
+    { value: 0.25, label: "¼" },
+    { value: 1 / 3, label: "⅓" },
+    { value: 0.5, label: "½" },
+    { value: 2 / 3, label: "⅔" },
+    { value: 0.75, label: "¾" }
+];
 let editingBrandedFoodName = null;
 /* =========================================================
    APP CONTAINER
@@ -4427,6 +4472,283 @@ function getUniqueMealServings(food) {
     return choices;
 }
 
+function getLookupServingUnits(food) {
+    const unitDefinitions = [
+        { key: "cup", label: "Cup", mealLabel: "1 cup", teaspoons: 48 },
+        { key: "tsp", label: "Teaspoon (tsp)", mealLabel: "1 teaspoon", teaspoons: 1 },
+        { key: "tbsp", label: "Tablespoon (tbsp)", mealLabel: "1 tablespoon", teaspoons: 3 },
+        { key: "oz", label: "Ounce (oz)", mealLabel: "1 oz", estimate: false },
+        { key: "g", label: "Gram (g)", mealLabel: "1 g", estimate: false }
+    ];
+    const servings = getFoodServings(food);
+    const measures = {};
+    const measurePattern = /^\s*((?:\d+\s+)?(?:\d+\s*\/\s*\d+|\d+(?:\.\d+)?|[¼½¾⅓⅔])?)\s*(cups?|tablespoons?|tbsp|teaspoons?|tsp|ounces?|oz|grams?|g)\b/i;
+    const fractionValues = { "¼": 0.25, "½": 0.5, "¾": 0.75, "⅓": 1 / 3, "⅔": 2 / 3 };
+
+    function parseAmount(value) {
+        const text = value.trim();
+        if (!text) return 1;
+        if (fractionValues[text] != null) return fractionValues[text];
+
+        const mixedFraction = text.match(/^(\d+)\s+(\d+)\s*\/\s*(\d+)$/);
+        if (mixedFraction) {
+            return Number(mixedFraction[1]) + Number(mixedFraction[2]) / Number(mixedFraction[3]);
+        }
+
+        const fraction = text.match(/^(\d+)\s*\/\s*(\d+)$/);
+        if (fraction) return Number(fraction[1]) / Number(fraction[2]);
+        return Number(text);
+    }
+
+    for (const serving of servings) {
+        const match = String(serving.label || "").match(measurePattern);
+        if (!match) continue;
+
+        const unitText = match[2].toLowerCase();
+        const key = /^(?:cup|cups)$/.test(unitText)
+            ? "cup"
+            : /^(?:tablespoon|tablespoons|tbsp)$/.test(unitText)
+                ? "tbsp"
+                : /^(?:teaspoon|teaspoons|tsp)$/.test(unitText)
+                    ? "tsp"
+                    : /^(?:gram|grams|g)$/.test(unitText)
+                        ? "g"
+                        : "oz";
+        const amount = parseAmount(match[1]);
+        const carbs = Number(serving.carbs);
+        if (!(amount > 0) || !Number.isFinite(carbs) || measures[key]) continue;
+
+        const calories = serving.calories == null
+            ? (serving.label === food.serving ? food.calories : null)
+            : Number(serving.calories);
+        measures[key] = {
+            key,
+            carbs: carbs / amount,
+            calories: calories != null && Number.isFinite(calories) ? calories / amount : null,
+            estimate: String(serving.label).includes("(estimate)"),
+            sourceLabel: String(serving.label)
+        };
+    }
+
+    for (const serving of servings) {
+        if (measures.g) break;
+        const weightMatch = String(serving.label || "").match(/\((\d+(?:\.\d+)?)\s*(?:grams?|g)\)/i);
+        const carbs = Number(serving.carbs);
+        if (!weightMatch || !Number.isFinite(carbs)) continue;
+
+        const grams = Number(weightMatch[1]);
+        const calories = serving.calories == null
+            ? (serving.label === food.serving ? food.calories : null)
+            : Number(serving.calories);
+        if (!(grams > 0)) continue;
+
+        measures.g = {
+            key: "g",
+            carbs: carbs / grams,
+            calories: calories != null && Number.isFinite(calories) ? calories / grams : null,
+            estimate: false,
+            sourceLabel: String(serving.label)
+        };
+    }
+
+    if (
+        !measures.oz &&
+        food.carbsPerOunce != null &&
+        Number.isFinite(Number(food.carbsPerOunce))
+    ) {
+        measures.oz = {
+            key: "oz",
+            carbs: Number(food.carbsPerOunce),
+            calories: food.caloriesPerOunce == null
+                ? null
+                : Number(food.caloriesPerOunce),
+            estimate: true
+        };
+    }
+
+    const gramsPerOunce = 28.349523125;
+    if (measures.oz && !measures.g) {
+        measures.g = {
+            key: "g",
+            carbs: measures.oz.carbs / gramsPerOunce,
+            calories: measures.oz.calories == null ? null : measures.oz.calories / gramsPerOunce,
+            estimate: measures.oz.estimate,
+            sourceLabel: measures.oz.sourceLabel
+        };
+    } else if (measures.g && !measures.oz) {
+        measures.oz = {
+            key: "oz",
+            carbs: measures.g.carbs * gramsPerOunce,
+            calories: measures.g.calories == null ? null : measures.g.calories * gramsPerOunce,
+            estimate: measures.g.estimate,
+            sourceLabel: measures.g.sourceLabel
+        };
+    }
+    if (measures.g && measures.oz) {
+        if (measures.g.calories == null && measures.oz.calories != null) {
+            measures.g.calories = measures.oz.calories / gramsPerOunce;
+        } else if (measures.oz.calories == null && measures.g.calories != null) {
+            measures.oz.calories = measures.g.calories * gramsPerOunce;
+        }
+    }
+
+    const volumeKeys = ["cup", "tsp", "tbsp"];
+    const sourceVolume = volumeKeys.find(key => measures[key]);
+    if (sourceVolume) {
+        const source = measures[sourceVolume];
+        const sourceTeaspoons = unitDefinitions.find(unit => unit.key === sourceVolume).teaspoons;
+        for (const key of volumeKeys) {
+            if (measures[key]) continue;
+            const teaspoons = unitDefinitions.find(unit => unit.key === key).teaspoons;
+            measures[key] = {
+                key,
+                carbs: source.carbs * teaspoons / sourceTeaspoons,
+                calories: source.calories == null ? null : source.calories * teaspoons / sourceTeaspoons,
+                estimate: source.estimate,
+                sourceLabel: source.sourceLabel
+            };
+        }
+    }
+
+    const availableUnits = unitDefinitions
+        .filter(unit => measures[unit.key])
+        .map(unit => ({ ...unit, ...measures[unit.key] }));
+
+    const category = String(food.category || "").toLowerCase();
+    if (category === "fruit" || category === "vegetables") {
+        const wholePortions = servings.flatMap(serving => {
+            const label = String(serving.label || "");
+            const match = label.match(
+                /^\s*((?:\d+\s+)?(?:\d+\s*\/\s*\d+|\d+(?:\.\d+)?|[¼½¾⅓⅔])?)\s+(.+)$/
+            );
+            if (!match) return [];
+
+            const amount = parseAmount(match[1]);
+            const detail = match[2].replace(/\s*\([^)]*\)/g, "").trim();
+            if (
+                !(amount > 0) ||
+                !detail ||
+                /\b(?:cup|cups|tablespoon|tablespoons|tbsp|teaspoon|teaspoons|tsp|oz|ounces?|pounds?|grams?|kilograms?|ml|liters?|slices?|wedges?|pieces?|handful|can|package|packet|bag|serving)\b/i.test(detail)
+            ) {
+                return [];
+            }
+
+            const carbs = Number(serving.carbs);
+            if (!Number.isFinite(carbs)) return [];
+
+            const calories = serving.calories == null
+                ? (serving.label === food.serving ? food.calories : null)
+                : Number(serving.calories);
+            return [{
+                detail,
+                amount,
+                carbs: carbs / amount,
+                calories: calories != null && Number.isFinite(calories) ? calories / amount : null,
+                sourceLabel: serving.label
+            }];
+        });
+        const portion = wholePortions.find(item => Math.abs(item.amount - 1) < 0.001) ||
+            wholePortions[0];
+
+        if (portion) {
+            availableUnits.push({
+                key: "whole",
+                label: `Whole (${portion.detail})`,
+                mealLabel: `1 ${portion.detail}`,
+                carbs: portion.carbs,
+                calories: portion.calories,
+                estimate: false,
+                sourceLabel: portion.sourceLabel
+            });
+        }
+    }
+
+    const representedLabels = new Set(availableUnits.map(unit => unit.sourceLabel).filter(Boolean));
+    servings.forEach(serving => {
+        const label = String(serving.label || "").trim();
+        if (!label || measurePattern.test(label) || representedLabels.has(label)) return;
+        const carbs = Number(serving.carbs);
+        if (!Number.isFinite(carbs)) return;
+
+        const calories = serving.calories == null
+            ? (serving.label === food.serving ? food.calories : null)
+            : Number(serving.calories);
+        availableUnits.push({
+            key: `portion-${encodeURIComponent(label.toLowerCase()).replace(/'/g, "%27")}`,
+            label,
+            mealLabel: label,
+            carbs,
+            calories: calories != null && Number.isFinite(calories) ? calories : null,
+            estimate: /\(estimate\)/i.test(label),
+            sourceLabel: label
+        });
+        representedLabels.add(label);
+    });
+
+    if (availableUnits.length) return availableUnits;
+
+    const serving = servings[0];
+    if (!serving) return [];
+
+    return [{
+        key: "serving",
+        label: serving.label || food.serving || "Serving",
+        mealLabel: serving.label || food.serving || "1 serving",
+        carbs: Number(serving.carbs) || 0,
+        calories: serving.calories == null
+            ? (serving.label === food.serving && food.calories != null ? Number(food.calories) : null)
+            : Number(serving.calories),
+        estimate: false
+    }];
+}
+
+function getDefaultLookupUnitKey(food, units) {
+    const label = String(food.serving || getFoodServings(food)[0]?.label || "");
+    const matchingUnit = units.find(unit =>
+        unit.sourceLabel === label ||
+        unit.mealLabel === label ||
+        unit.label === label
+    );
+    if (matchingUnit) {
+        return matchingUnit.estimate
+            ? units.find(unit => !unit.estimate)?.key || matchingUnit.key
+            : matchingUnit.key;
+    }
+
+    const match = label.match(
+        /^\s*(?:\d+(?:\s+\d+\/\d+|\s*\/\s*\d+|\.\d+)?|[¼½¾⅓⅔])?\s*(cups?|tablespoons?|tbsp|teaspoons?|tsp|ounces?|oz|grams?|g)\b/i
+    );
+    if (!match) {
+        return units.some(unit => unit.key === "whole")
+            ? "whole"
+            : units[0]?.key;
+    }
+
+    const unitText = match[1].toLowerCase();
+    const key = /^(?:cup|cups)$/.test(unitText) ? "cup"
+        : /^(?:tablespoon|tablespoons|tbsp)$/.test(unitText) ? "tbsp"
+            : /^(?:teaspoon|teaspoons|tsp)$/.test(unitText) ? "tsp"
+                : /^(?:gram|grams|g)$/.test(unitText) ? "g" : "oz";
+    const unit = units.find(entry => entry.key === key);
+    if (unit) return unit.estimate
+        ? units.find(entry => !entry.estimate)?.key || unit.key
+        : unit.key;
+    return units[0]?.key;
+}
+
+function getLookupQuantity(foodName) {
+    const savedQuantity = Number(lookupQuantities[foodName] ?? 1);
+    if (!Number.isFinite(savedQuantity)) return 1;
+
+    const whole = Math.min(10, Math.max(0, Math.floor(savedQuantity + 0.000001)));
+    if (whole === 10) return 10;
+
+    const fraction = lookupFractionOptions.find(option =>
+        Math.abs(option.value - (savedQuantity - whole)) < 0.000001
+    )?.value || 0;
+    return whole + fraction;
+}
+
 
 
 /* =========================================================
@@ -4560,30 +4882,31 @@ function renderFoodResults(query) {
 ========================================================= */
 
 function createLookupCard(food) {
-    const servings = getFoodServings(food);
-    if (!servings.length) return "";
+    const units = getLookupServingUnits(food);
+    if (!units.length) return "";
 
-    const quantity = Number(lookupQuantities[food.name] ?? 1);
-    const servingKey = `${food.name}_serving`;
-    const savedServingIndex = Number(lookupQuantities[servingKey] ?? 0);
-    const servingIndex = Number.isInteger(savedServingIndex) && savedServingIndex >= 0 && savedServingIndex < servings.length
-        ? savedServingIndex
-        : 0;
-    const serving = servings[servingIndex] || servings[0];
-    const carbsPerServing = Number(serving.carbs) || 0;
-    const caloriesPerServing = serving.calories != null && Number.isFinite(Number(serving.calories))
-        ? Number(serving.calories)
-        : (serving.label === food.serving && food.calories != null && Number.isFinite(Number(food.calories))
-            ? Number(food.calories)
-            : null);
+    const quantity = getLookupQuantity(food.name);
+    const wholeQuantity = Math.floor(quantity + 0.000001);
+    const fractionalQuantity = wholeQuantity === 10
+        ? 0
+        : lookupFractionOptions.find(option =>
+            Math.abs(option.value - (quantity - wholeQuantity)) < 0.000001
+        )?.value || 0;
+    const unitKey = lookupQuantities[`${food.name}_unit`];
+    const defaultUnitKey = getDefaultLookupUnitKey(food, units);
+    const selectedUnit = units.find(unit => unit.key === unitKey) ||
+        units.find(unit => unit.key === defaultUnitKey) ||
+        units[0];
+    const unitLabel = selectedUnit.key === "serving"
+        ? selectedUnit.mealLabel
+        : selectedUnit.mealLabel + (selectedUnit.estimate ? " (estimate)" : "");
+    const quantityServingLabel = formatServingQuantityLabel(unitLabel, quantity);
+    const carbsPerServing = selectedUnit.carbs;
+    const caloriesPerServing = selectedUnit.calories;
     const totalCarbs = carbsPerServing * quantity;
-    const totalCalories = caloriesPerServing == null ? null : Math.round(caloriesPerServing * quantity);
-    const safeName = food.name.replace(/[^a-zA-Z0-9]/g, "-");
-    const amountOptions = [...new Set([0.25, 0.5, 1, 1.5, 2, 3, quantity])].sort((a, b) => a - b);
-    const amountLabels = { 0.25: "¼", 0.5: "½", 1: "1", 1.5: "1½", 2: "2", 3: "3" };
-    const quantityServingLabel = quantity === 1
-        ? serving.label
-        : `${amountLabels[quantity] || quantity} × ${serving.label}`;
+    const totalCalories = caloriesPerServing == null
+        ? null
+        : Math.round(caloriesPerServing * quantity);
 
     return `
         <div style="background:#FFFDF7;border:2px solid #D9E1D1;border-radius:26px;padding:18px;margin-bottom:14px;">
@@ -4597,10 +4920,10 @@ function createLookupCard(food) {
                 </div>
                 <div style="text-align:right;flex-shrink:0;">
                     <div style="background:#E4EBDD;color:#294A1D;border-radius:16px;padding:9px 12px;font-weight:800;white-space:nowrap;">
-                        ${formatCarbs(carbsPerServing)}g carbs
+                        ${formatCarbs(totalCarbs)}g carbs
                     </div>
                     <div style="color:#687064;font-size:13px;margin-top:6px;white-space:nowrap;">
-                        ${caloriesPerServing == null ? "Calories unavailable" : Math.round(caloriesPerServing) + " cal"}
+                        ${totalCalories == null ? "Calories unavailable" : totalCalories + " cal"}
                     </div>
                 </div>
             </div>
@@ -4610,23 +4933,25 @@ function createLookupCard(food) {
             <div style="margin-top:16px;padding-top:14px;border-top:1px solid #D9E1D1;">
                 <div style="display:flex;gap:12px;flex-wrap:wrap;">
                     <label style="display:block;flex:1;min-width:110px;color:#687064;font-size:13px;font-weight:700;">
-                        Amount
-                        <select aria-label="Amount" onchange="changeLookupAmount('${escapeQuotes(food.name)}', this.value)" style="display:block;width:100%;margin-top:7px;padding:12px;border:2px solid #B8C9A5;border-radius:16px;background:white;color:#294A1D;font-family:Nunito,sans-serif;font-weight:800;font-size:15px;">
-                            ${amountOptions.map(amount => `<option value="${amount}" ${amount === quantity ? "selected" : ""}>${amountLabels[amount] || amount}</option>`).join("")}
+                        Number
+                        <select aria-label="Quantity" onchange="setLookupQuantity('${escapeQuotes(food.name)}', this.value)" style="display:block;width:100%;margin-top:7px;padding:12px;border:2px solid #B8C9A5;border-radius:16px;background:white;color:#294A1D;font-family:Nunito,sans-serif;font-weight:800;font-size:15px;">
+                            ${Array.from({ length: 11 }, (_, index) => `<option value="${index}" ${index === wholeQuantity ? "selected" : ""}>${index}</option>`).join("")}
+                        </select>
+                    </label>
+                    <label style="display:block;flex:1;min-width:110px;color:#687064;font-size:13px;font-weight:700;">
+                        Fraction
+                        <select aria-label="Fraction" onchange="setLookupFraction('${escapeQuotes(food.name)}', this.value)" style="display:block;width:100%;margin-top:7px;padding:12px;border:2px solid #B8C9A5;border-radius:16px;background:white;color:#294A1D;font-family:Nunito,sans-serif;font-weight:800;font-size:15px;">
+                            ${lookupFractionOptions.map(option => `<option value="${option.value}" ${Math.abs(option.value - fractionalQuantity) < 0.000001 ? "selected" : ""} ${wholeQuantity === 10 && option.value > 0 ? "disabled" : ""}>${option.label}</option>`).join("")}
                         </select>
                     </label>
                     <label style="display:block;flex:2;min-width:170px;color:#687064;font-size:13px;font-weight:700;">
-                        Measurement
-                        <select aria-label="Measurement" onchange="changeLookupServing('${escapeQuotes(food.name)}', this.value)" style="display:block;width:100%;margin-top:7px;padding:12px;border:2px solid #B8C9A5;border-radius:16px;background:white;color:#294A1D;font-family:Nunito,sans-serif;font-weight:800;font-size:15px;">
-                            ${servings.map((item, index) => `
-                                <option value="${index}" ${index === servingIndex ? "selected" : ""}>
-                                    ${escapeHTML(item.label)} — ${formatCarbs(Number(item.carbs) || 0)}g carbs${item.calories == null ? "" : " · " + Math.round(Number(item.calories)) + " cal"}
-                                </option>
-                            `).join("")}
+                        Serving size
+                        <select aria-label="Serving size" onchange="changeLookupUnit('${escapeQuotes(food.name)}', this.value)" style="display:block;width:100%;margin-top:7px;padding:12px;border:2px solid #B8C9A5;border-radius:16px;background:white;color:#294A1D;font-family:Nunito,sans-serif;font-weight:800;font-size:15px;">
+                            ${units.map(unit => `<option value="${escapeHTML(unit.key)}" ${selectedUnit.key === unit.key ? "selected" : ""}>${escapeHTML(unit.label)}${unit.estimate ? " (estimate)" : ""}</option>`).join("")}
                         </select>
                     </label>
                 </div>
-                ${String(serving.label).includes("(estimate)") ? `<div style="color:#687064;font-size:12px;margin-top:7px;">Approximate carbohydrate estimate for this weight. Calories are not estimated.</div>` : ""}
+                ${selectedUnit.estimate ? `<div style="color:#687064;font-size:12px;margin-top:7px;">Approximate nutrition for this measurement.</div>` : ""}
                 <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:14px;padding:12px 14px;background:#E4EBDD;border-radius:16px;">
                     <div>
                         <div style="color:#294A1D;font-weight:800;">${formatCarbs(totalCarbs)}g carbs</div>
@@ -4636,7 +4961,7 @@ function createLookupCard(food) {
                 </div>
             </div>
 
-            <button type="button" onclick="addLookupFoodToMeal('${escapeQuotes(food.name)}')" style="width:100%;margin-top:16px;border:none;background:#294A1D;color:#FFFDF7;border-radius:22px;padding:14px;font-weight:800;cursor:pointer;font-size:16px;">
+            <button type="button" ${quantity === 0 ? "disabled" : ""} onclick="addLookupFoodToMeal('${escapeQuotes(food.name)}')" style="width:100%;margin-top:16px;border:none;background:#294A1D;color:#FFFDF7;border-radius:22px;padding:14px;font-weight:800;cursor:pointer;font-size:16px;">
                 + Add to Plate
             </button>
         </div>
@@ -4644,9 +4969,24 @@ function createLookupCard(food) {
 }
 
 function formatServingQuantityLabel(label, quantity) {
-    const count = Number(quantity) || 1;
+    const count = Number(quantity);
     const text = String(label || "1 serving").trim();
+    if (!Number.isFinite(count)) return text;
     if (count === 1) return text;
+    if (count === 0) return `0 × ${text}`;
+
+    const whole = Math.floor(count);
+    const fractionLabels = [
+        { value: 0.25, label: "¼" },
+        { value: 1 / 3, label: "⅓" },
+        { value: 0.5, label: "½" },
+        { value: 2 / 3, label: "⅔" },
+        { value: 0.75, label: "¾" }
+    ];
+    const fraction = fractionLabels.find(item =>
+        Math.abs(item.value - (count - whole)) < 0.000001
+    )?.label || "";
+    const countLabel = `${whole || ""}${fraction}` || "0";
 
     // Turn common countable portions such as "1 bun" or "1 large egg"
     // into natural labels such as "2 buns" or "2 large eggs".
@@ -4657,16 +4997,17 @@ function formatServingQuantityLabel(label, quantity) {
         const words = (split?.[1] || detail).trim().split(/\s+/);
         const last = words.length - 1;
         const noun = words[last];
-        if (noun && !/^(?:cup|cups|tablespoon|tablespoons|teaspoon|teaspoons|oz|ounce|ounces|lb|lbs|pound|pounds|gram|grams|g|ml|liter|liters)$/i.test(noun)) {
+        if (count > 1 && noun && !/^(?:cup|cups|tablespoon|tablespoons|teaspoon|teaspoons|oz|ounce|ounces|lb|lbs|pound|pounds|gram|grams|g|ml|liter|liters)$/i.test(noun)) {
             words[last] = pluralizeServingNoun(noun);
-            return `${count} ${words.join(" ")}${split?.[2] || ""}`;
+            return `${countLabel} ${words.join(" ")}${split?.[2] || ""}`;
         }
-        if (noun && /^(?:cup|tablespoon|teaspoon|ounce|pound|gram|liter)$/i.test(noun)) {
+        if (count > 1 && noun && /^(?:cup|tablespoon|teaspoon|ounce|pound|gram|liter)$/i.test(noun)) {
             words[last] = pluralizeServingNoun(noun);
-            return `${count} ${words.join(" ")}${split?.[2] || ""}`;
+            return `${countLabel} ${words.join(" ")}${split?.[2] || ""}`;
         }
+        return `${countLabel} ${detail}`;
     }
-    return `${count} × ${text}`;
+    return `${countLabel} × ${text}`;
 }
 
 function pluralizeServingNoun(noun) {
@@ -4768,6 +5109,45 @@ function changeLookupQuantity(
 
 }
 
+function setLookupQuantity(foodName, quantity) {
+    const wholeQuantity = Number(quantity);
+    if (!Number.isInteger(wholeQuantity) || wholeQuantity < 0 || wholeQuantity > 10) return;
+
+    const currentQuantity = getLookupQuantity(foodName);
+    const currentWhole = Math.floor(currentQuantity + 0.000001);
+    const fraction = wholeQuantity === 10
+        ? 0
+        : lookupFractionOptions.find(option =>
+            Math.abs(option.value - (currentQuantity - currentWhole)) < 0.000001
+        )?.value || 0;
+    lookupQuantities[foodName] = wholeQuantity + fraction;
+    renderFoodResults(document.getElementById("foodSearch")?.value || "");
+}
+
+function setLookupFraction(foodName, fraction) {
+    const fractionValue = Number(fraction);
+    if (!lookupFractionOptions.some(option =>
+        Math.abs(option.value - fractionValue) < 0.000001
+    )) return;
+
+    const wholeQuantity = Math.floor(getLookupQuantity(foodName) + 0.000001);
+    if (wholeQuantity + fractionValue > 10) return;
+
+    lookupQuantities[foodName] = wholeQuantity + fractionValue;
+    renderFoodResults(document.getElementById("foodSearch")?.value || "");
+}
+
+function changeLookupUnit(foodName, unitKey) {
+    const food = foods.find(item => item.name === foodName);
+    if (!food) return;
+
+    const units = getLookupServingUnits(food);
+    if (!units.some(unit => unit.key === unitKey)) return;
+
+    lookupQuantities[`${foodName}_unit`] = unitKey;
+    renderFoodResults(document.getElementById("foodSearch")?.value || "");
+}
+
 
 /* =========================================================
    ADD FOOD TO PLATE
@@ -4787,50 +5167,20 @@ function addLookupFoodToMeal(
     if (!food) return;
 
 
-    const servings =
-        getFoodServings(food);
+    const units = getLookupServingUnits(food);
+    const unitKey = lookupQuantities[`${foodName}_unit`] ||
+        getDefaultLookupUnitKey(food, units);
+    const unit = units.find(item => item.key === unitKey) || units[0];
+    const quantity = getLookupQuantity(foodName);
+    if (!unit || quantity <= 0) return;
 
-
-    const quantity =
-        Number(
-            lookupQuantities[foodName] || 1
-        );
-
-
-    const servingIndex =
-        Number(
-            lookupQuantities[
-                `${foodName}_serving`
-            ] || 0
-        );
-
-
-    const serving =
-        servings[servingIndex] ||
-        servings[0];
-
-
-    /*
-       IMPORTANT:
-       Store the actual carb amount selected,
-       rather than relying on food.carbs.
-
-       This fixes the different serving options
-       such as half cup vs whole cup.
-    */
-const selectedCalories = serving.calories != null && Number.isFinite(Number(serving.calories))
-    ? Number(serving.calories)
-    : (serving.label === food.serving && food.calories != null && Number.isFinite(Number(food.calories))
-        ? Number(food.calories)
-        : null);
-
-addFoodToMeal(
-    food.name,
-    serving.label || food.serving || "1 serving",
-    Number(serving.carbs),
-    quantity,
-    selectedCalories
-);
+    addFoodToMeal(
+        food.name,
+        unit.mealLabel,
+        unit.carbs,
+        quantity,
+        unit.calories
+    );
 }
 /* =========================================================
    RENDER PLATE
@@ -5640,18 +5990,56 @@ if (!matches.length) {
 /* =========================================================
    ADD FOOD TO COOK AS YOU GO
 ========================================================= */
+function setCookServing(index, unitKey) {
+    const ingredient = cookAsYouGoIngredients[index];
+    if (!ingredient) return;
+
+    const food = foods.find(item => item.name === ingredient.name);
+    if (!food) return;
+
+    const serving = getLookupServingUnits(food).find(item => item.key === unitKey);
+    if (!serving) return;
+
+    ingredient.servingUnitKey = serving.key;
+    ingredient.servingLabel = serving.mealLabel;
+    ingredient.carbsPerServing = serving.carbs;
+    ingredient.caloriesPerServing = serving.calories == null ? null : Number(serving.calories);
+    renderCookAsYouGoIngredients();
+}
+
+function setCookQuantityParts(index) {
+    const ingredient = cookAsYouGoIngredients[index];
+    if (!ingredient) return;
+
+    const quantity = readQuantityParts(
+        `cookQuantityWhole-${index}`,
+        `cookQuantityFraction-${index}`
+    );
+    if (quantity == null) {
+        renderCookAsYouGoIngredients();
+        return;
+    }
+
+    ingredient.quantity = quantity;
+    renderCookAsYouGoIngredients();
+}
+
 function addFoodToCook(name) {
 
     const food = foods.find(item => item.name === name);
 
     if (!food) return;
 
-    const servings = getFoodServings(food);
-    const serving = servings[0];
+    const servings = getLookupServingUnits(food);
+    const serving = servings.find(item =>
+        item.key === getDefaultLookupUnitKey(food, servings)
+    ) || servings[0];
+    if (!serving) return;
 
     cookAsYouGoIngredients.push({
         name: food.name,
-        servingLabel: serving.label,
+        servingUnitKey: serving.key,
+        servingLabel: serving.mealLabel,
         carbsPerServing: Number(serving.carbs) || 0,
         caloriesPerServing: serving.calories == null
             ? (serving.label === food.serving && food.calories != null ? Number(food.calories) : null)
@@ -5777,27 +6165,15 @@ const food =
         food => food.name === ingredient.name
     );
 
-const servings =
-    food
-        ? getFoodServings(food)
-        : [];
-
-let selectedServingIndex = 0;
-
-if (food) {
-
-    const foundIndex =
-        servings.findIndex(
-            serving =>
-                serving.label ===
-                ingredient.servingLabel
-        );
-
-    if (foundIndex >= 0) {
-        selectedServingIndex = foundIndex;
-    }
-
-}
+const servings = food ? getLookupServingUnits(food) : [];
+const selectedServing = servings.find(serving =>
+    serving.key === ingredient.servingUnitKey ||
+    serving.mealLabel === ingredient.servingLabel ||
+    serving.label === ingredient.servingLabel
+) || servings.find(serving =>
+    serving.key === getDefaultLookupUnitKey(food, servings)
+) || servings[0];
+const selectedServingKey = selectedServing?.key || "";
             const carbs =
                 Number(ingredient.carbsPerServing) *
                 Number(ingredient.quantity || 1);
@@ -5874,14 +6250,10 @@ if (food) {
 
             ${
                 servings.map(
-                    (serving, i) => `
+                    serving => `
                         <option
-                            value="${i}"
-                            ${
-                                i === selectedServingIndex
-                                ? "selected"
-                                : ""
-                            }
+                            value="${escapeHTML(serving.key)}"
+                            ${serving.key === selectedServingKey ? "selected" : ""}
                         >
                             ${escapeHTML(serving.label)}${serving.calories == null ? "" : " · " + Math.round(Number(serving.calories)) + " cal"}
                         </option>
@@ -5895,15 +6267,19 @@ if (food) {
     ""
 }
 <div style="
-    display:flex;
-    align-items:center;
+    display:grid;
+    grid-template-columns:minmax(0,1fr) auto;
+    align-items:end;
     gap:10px;
     margin-top:12px;
 ">
 
-    <div style="
-        flex:1;
-    ">
+    ${renderQuantityPartsControls(
+        ingredient.quantity,
+        `cookQuantityWhole-${index}`,
+        `cookQuantityFraction-${index}`,
+        `setCookQuantityParts(${index})`
+    )}
 
         <div style="
             font-size:12px;
@@ -6331,8 +6707,10 @@ if (savedRecipeMatch && !match) {
 
     return;
 }
-    const defaultServing =
-        getFoodServings(match)[0];
+    const defaultUnits = getLookupServingUnits(match);
+    const defaultServing = defaultUnits.find(
+        unit => unit.key === getDefaultLookupUnitKey(match, defaultUnits)
+    ) || defaultUnits[0];
 
 
     container.innerHTML = `
@@ -6365,7 +6743,7 @@ if (savedRecipeMatch && !match) {
                         ${escapeHTML(match.name)}
                     </strong>
                     <span style="color: #687064; font-size: 12px; margin-top: 3px;">
-                        ${formatCarbs(Number(defaultServing.carbs) || 0)}g carbs
+                        ${formatCarbs(Number(defaultServing.carbs) || 0)}g carbs · ${escapeHTML(defaultServing.label)}
                     </span>
                     ${zeroCarbNote(defaultServing.carbs)}
                 </div>
@@ -6448,7 +6826,9 @@ function addFoodToMeal(name, servingLabel = null, carbsPerServing = null, quanti
 
         servingLabel: matchedServing ? serving.originalLabel : (servingLabel || serving.originalLabel),
 
-     carbsPerServing: carbsPerServing === null ? Number(serving.carbs) : Number(carbsPerServing),
+        carbsPerServing: carbsPerServing === null
+            ? Number(serving?.carbs ?? food.carbs ?? 0)
+            : Number(carbsPerServing),
 
         caloriesPerServing: caloriesPerServing === undefined
             ? (serving.calories == null ? null : Number(serving.calories))
@@ -6492,6 +6872,7 @@ function isDrinkMealItem(item) {
 
 function renderMeal() {
     currentMealRecipeFeedback = "";
+    const selectedDiaryMealType = document.getElementById("diaryMealType")?.value || "Meal";
 
     const list =
         document.getElementById("mealList");
@@ -6582,28 +6963,34 @@ function renderMeal() {
                         );
 
 
-                 const servings =
-    food
-        ? getUniqueMealServings(food)
-        : [];
+                    const servings = food
+                        ? getLookupServingUnits(food)
+                        : [];
 
                     let selectedIndex = 0;
 
-
                     if (food) {
-
-                    const foundIndex =
-    servings.findIndex(
-        serving =>
-            serving.originalLabel ===
-            item.servingLabel
-    );
-
+                        const foundIndex = servings.findIndex(serving =>
+                            serving.key === item.servingUnitKey ||
+                            serving.mealLabel === item.servingLabel ||
+                            serving.label === item.servingLabel
+                        );
 
                         if (foundIndex >= 0) {
                             selectedIndex = foundIndex;
+                        } else {
+                            const servingLabel = String(item.servingLabel || "");
+                            const legacyUnitKey =
+                                /\b(?:cups?)\b/i.test(servingLabel) ? "cup"
+                                    : /\b(?:tablespoons?|tbsp)\b/i.test(servingLabel) ? "tbsp"
+                                        : /\b(?:teaspoons?|tsp)\b/i.test(servingLabel) ? "tsp"
+                                            : /\b(?:ounces?|oz)\b/i.test(servingLabel) ? "oz"
+                                                : getDefaultLookupUnitKey(food, servings);
+                            const legacyIndex = servings.findIndex(
+                                serving => serving.key === legacyUnitKey
+                            );
+                            if (legacyIndex >= 0) selectedIndex = legacyIndex;
                         }
-
                     }
 
 
@@ -6740,7 +7127,7 @@ function renderMeal() {
                             <option
                                 value="${i}"
                                 ${i === selectedIndex ? "selected" : ""}
-                            >${escapeHTML(serving.label)}</option>
+                            >${escapeHTML(serving.label)}${serving.estimate ? " (estimate)" : ""}</option>
                         `
                     ).join("")
                 }
@@ -6754,7 +7141,7 @@ function renderMeal() {
                 step="1"
                 value="${Math.floor(quantity)}"
                 aria-label="Whole quantity"
-                onchange="this.dataset.userEdited='true'; setMealQuantityParts(${index})"
+                onchange="setMealQuantityParts(${index})"
                 style="
                     width: 100%;
                     min-width: 0;
@@ -6798,9 +7185,9 @@ function renderMeal() {
             </select>
         </div>
 
-        ${String(servings[selectedIndex]?.label || "").includes("(estimate)") ? `
+        ${servings[selectedIndex]?.estimate ? `
             <div style="color:#687064;font-size:12px;margin-top:7px;">
-                Approximate carbs for this weight.
+                Approximate nutrition for this measurement.
             </div>
         ` : ""}
     `
@@ -6820,7 +7207,7 @@ function renderMeal() {
                 step="1"
                 value="${Math.floor(quantity)}"
                 aria-label="Whole quantity"
-                onchange="this.dataset.userEdited='true'; setMealQuantityParts(${index})"
+                onchange="setMealQuantityParts(${index})"
                 style="width:100%;min-width:0;box-sizing:border-box;padding:9px 2px;border:2px solid #B8C9A5;border-radius:12px;background:white;color:#294A1D;font-family:Nunito,sans-serif;font-weight:800;font-size:14px;text-align:center;"
             >
 
@@ -6889,16 +7276,24 @@ function renderMeal() {
         </div>
         ${hasFoods ? `<div id="mealAverageCard" class="carb-total-panel" style="background:#24364B;color:#FFFFFF;border-radius:26px;padding:20px;margin-top:12px;text-align:center;"><div style="font-family:Caveat,cursive;font-size:34px;">Average Carbs Per Plate</div><div id="mealCarbsPerServing" aria-live="polite" style="font-size:38px;font-weight:800;line-height:1.2;">${formatCarbs(plateCarbs / mealServingCount)}g</div><p style="color:#F2F4EC;font-size:14px;line-height:1.5;margin:8px 0 14px;">Average carbs from foods on each plate. Drinks are included in Total Carbs above, but not in this plate estimate.</p><div style="display:flex;justify-content:center;align-items:center;gap:10px;flex-wrap:wrap;"><label for="mealServingCount" style="font-weight:800;">Divide food by people / plates:</label><input id="mealServingCount" type="number" min="1" max="100" step="1" value="${mealServingCount}" oninput="updateMealServingCount(this.value)" style="width:105px;padding:10px;border:2px solid #D9E1D1;border-radius:9px;background:#FFFDF7;color:#294A1D;font:inherit;font-weight:800;"></div></div>` : ""}`;
 
+    const actions = document.getElementById("mealActions");
+    if (actions) {
+        actions.innerHTML = appPreferences.diaryEnabled && meal.length ? `
+            <div id="diaryMealCard" style="background:#FFFDF7;border:2px solid #D9E1D1;border-radius:20px;padding:16px;margin:12px 0;">
+                <h3 style="color:#294A1D;margin:0 0 10px;">Save this meal to My Food Diary</h3>
+                <label for="diaryMealType" style="display:block;color:#294A1D;font-weight:800;margin-bottom:6px;">Meal type</label>
+                <select id="diaryMealType" style="width:100%;padding:10px;border:1px solid #C8D3C0;border-radius:10px;background:white;font:inherit;">
+                    ${["Meal","Breakfast","Lunch","Dinner","Snack"].map(type=>`<option value="${type}" ${type===selectedDiaryMealType?"selected":""}>${type}</option>`).join("")}
+                </select>
+                <button type="button" onclick="recordMealToDiary()" style="width:100%;margin-top:10px;padding:12px;border:0;border-radius:12px;background:#3F6F2A;color:white;font:inherit;font-weight:800;cursor:pointer;">Save to Diary</button>
+                <p id="diarySaveStatus" role="status" aria-live="polite" style="color:#596454;font-size:12px;margin:8px 0 0;"></p>
+            </div>` : "";
+    }
     const averageCard = document.getElementById("mealAverageCard");
     if (averageCard && hasFoods) {
         const drinksHeading = document.getElementById("mealDrinksHeading");
         list.insertBefore(averageCard, drinksHeading || null);
     }
-    const actions = document.getElementById("mealActions");
-if (actions) {
-    const diaryCard = document.getElementById("diaryMealCard");
-    if (diaryCard) actions.appendChild(diaryCard);
-}
 }
 function updateMealServingCount(value) {
 
@@ -6940,30 +7335,106 @@ function recordMealToDiary() {
             Number(item.quantity || 1)
     }));
 
-    const totalCarbs = entries.reduce(
-        (sum, item) => sum + item.carbs,
-        0
-    );
-
-    foodDiaryEntries.push({
-        id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-        date: new Date().toISOString(),
-        mealType,
-        items: entries,
-        totalCarbs
-    });
-
-    localStorage.setItem(
-        "carbCruncherDiary",
-        JSON.stringify(foodDiaryEntries)
-    );
+    if (!saveFoodDiaryEntry(mealType, entries)) return;
 
     const status = document.getElementById("diarySaveStatus");
 
     if (status) {
         status.textContent =
-            "Saved on this device. You can review or export it in My Carb Cruncher.";
+            "Saved on this device. You can review or export it in My Food Diary.";
     }
+}
+
+function saveFoodDiaryEntry(mealType, items) {
+    if (!appPreferences.diaryEnabled || !Array.isArray(items) || !items.length) return false;
+
+    foodDiaryEntries.push({
+        id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        date: new Date().toISOString(),
+        mealType: mealType || "Meal",
+        items,
+        totalCarbs: items.reduce((sum, item) => sum + (Number(item.carbs) || 0), 0)
+    });
+
+    localStorage.setItem("carbCruncherDiary", JSON.stringify(foodDiaryEntries));
+    return true;
+}
+
+function recordSavedRecipeToDiary(id, statusId) {
+    if (!appPreferences.diaryEnabled) return;
+    const recipe = savedRecipes.find(item => String(item.id) === String(id));
+    if (!recipe) return;
+
+    const draft = savedRecipeEditId === String(id) ? getSavedRecipeDraft(id) : null;
+    const ingredients = draft?.ingredients || recipe.ingredients || [];
+    const servings = Math.max(1, Number(draft?.servings ?? recipe.servings) || 1);
+    const carbs = mealIdeaNutrition({ingredients}) / servings;
+    const name = String(draft?.name || recipe.name || "Saved recipe");
+    const portion = draft?.portion || recipe.portion || "serving";
+    const category = draft?.category || recipe.category || "Meal";
+    if (!saveFoodDiaryEntry(category, [{
+        food: name,
+        portion: `1 ${recipePortionLabel(portion, 1)}`,
+        carbs
+    }])) return;
+
+    const status = document.getElementById(statusId);
+    if (status) status.textContent = "Saved to My Food Diary.";
+}
+
+function recordMealIdeaToDiary(index, statusId) {
+    if (!appPreferences.diaryEnabled || !mealIdeas[index]) return;
+
+    const idea = mealIdeas[index];
+    const ingredients = getMealIdeaIngredients(index);
+    const custom = mealIdeaCustomizations[mealIdeaCustomizationKey(idea, index)] || {};
+    const name = String(
+        document.getElementById(`idea-recipe-name-${index}`)?.value ||
+        ideaRecipeDrafts[index]?.name ||
+        custom.name ||
+        idea.name
+    );
+    const category = document.getElementById(`idea-recipe-category-${index}`)?.value ||
+        ideaRecipeDrafts[index]?.category ||
+        custom.category ||
+        idea.category ||
+        "Meal";
+    const servings = Math.max(1, Number(
+        document.getElementById(`idea-batch-servings-${index}`)?.value ||
+        ideaRecipeDrafts[index]?.servings ||
+        idea.servings
+    ) || 1);
+    const batchPortion = document.getElementById(`idea-batch-portion-${index}`)?.value ||
+        ideaRecipeDrafts[index]?.portion ||
+        "servings";
+    const portion = String(batchPortion).replace(/s$/i, "");
+    const carbs = mealIdeaNutrition({ingredients}) / servings;
+    if (!saveFoodDiaryEntry(category, [{
+        food: name,
+        portion: `1 ${portion}`,
+        carbs
+    }])) return;
+
+    const status = document.getElementById(statusId);
+    if (status) status.textContent = "Saved to My Food Diary.";
+}
+
+function openFoodDiary() {
+    if (!appPreferences.diaryEnabled) {
+        openSettings();
+        return;
+    }
+
+    showScreen("My Food Diary", `
+        <div style="background:#FFFDF7;border:2px solid #D9E1D1;border-radius:24px;padding:20px;margin-bottom:15px;">
+            <p style="color:#596454;font-size:14px;line-height:1.5;margin:0 0 10px;">Saved on this device. Carb amounts are estimates. Entries include foods and portions only; this app does not calculate other nutrition facts.</p>
+            ${foodDiaryEntries.length ? [...foodDiaryEntries].reverse().map(entry=>`<div style="padding:12px 0;border-bottom:1px solid #D9E1D1;"><strong style="color:#294A1D;">${escapeHTML(entry.mealType)} · ${escapeHTML(new Date(entry.date).toLocaleString())}</strong><div style="color:#596454;font-size:14px;line-height:1.5;margin-top:5px;">${entry.items.map(item=>`${escapeHTML(item.portion)} ${escapeHTML(item.food)} (${formatCarbs(item.carbs)}g)`).join(" · ")}</div><strong style="display:block;color:#3F6F2A;margin-top:5px;">Meal estimate: ${formatCarbs(entry.totalCarbs)}g carbs</strong></div>`).join("") : `<p style="color:#687064;">No diary entries yet. Add a meal from Build a Meal.</p>`}
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;">
+                <button onclick="exportFoodDiary()" ${foodDiaryEntries.length?'':'disabled'} style="border:0;background:#3F6F2A;color:white;border-radius:9px;padding:9px 11px;font-weight:800;">Export diary as CSV</button>
+                <button onclick="clearFoodDiary()" ${foodDiaryEntries.length?'':'disabled'} style="border:0;background:#F2E8E0;color:#7A4637;border-radius:9px;padding:9px 11px;font-weight:800;">Clear diary</button>
+            </div>
+        </div>
+    `);
 }
 
 function exportFoodDiary() {
@@ -7087,11 +7558,8 @@ function changeMealServing(
     if (!food) return;
 
 
-    const servings =
-    getUniqueMealServings(food);
-
-const serving =
-    servings[Number(servingIndex)];
+    const servings = getLookupServingUnits(food);
+    const serving = servings[Number(servingIndex)];
 
 
     if (!serving) return;
@@ -7118,36 +7586,84 @@ item.caloriesPerServing =
 
 }
 
-function createQuantityOptions(quantity) {
+function renderQuantityPartsControls(quantity, wholeId, fractionId, changeHandler) {
+    const current = Math.max(0, Number(quantity) || 1);
+    const whole = Math.floor(current + 0.000001);
+    const remainder = current - whole;
+    const fraction = lookupFractionOptions.find(option =>
+        option.value > 0 && Math.abs(option.value - remainder) < 0.000001
+    );
+    const fractionOptions = lookupFractionOptions
+        .filter(option => option.value > 0)
+        .map(option => `
+            <option value="${option.value}" ${fraction === option ? "selected" : ""}>
+                ${option.label}
+            </option>
+        `);
 
-    const current = Number(quantity) || 1;
+    if (remainder > 0.000001 && !fraction) {
+        fractionOptions.unshift(
+            `<option value="${remainder}" selected>${Number(remainder.toFixed(3))}</option>`
+        );
+    }
 
-    const options = [
-        0.25,
-        0.5,
-        0.75,
-        1,
-        1.25,
-        1.5,
-        1.75,
-        2,
-        2.5,
-        3,
-        4,
-        5,
-        6,
-        8,
-        10
-    ];
+    fractionOptions.unshift(
+        `<option value="0" ${remainder < 0.000001 ? "selected" : ""}>None</option>`
+    );
 
-    return options.map(value => `
-        <option
-            value="${value}"
-            ${value === current ? "selected" : ""}
-        >
-            ${value}
-        </option>
-    `).join("");
+    return `
+        <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-top:8px;">
+            <label style="display:block;color:#294A1D;font-size:12px;font-weight:800;">
+                Number
+                <input
+                    id="${wholeId}"
+                    type="number"
+                    min="0"
+                    max="100"
+                    step="1"
+                    value="${whole}"
+                    aria-label="Whole number quantity"
+                    onchange="${changeHandler}"
+                    style="box-sizing:border-box;width:100%;margin-top:4px;padding:9px 6px;border:2px solid #B8C9A5;border-radius:12px;background:white;color:#294A1D;font:800 14px Nunito,sans-serif;text-align:center;"
+                >
+            </label>
+            <label style="display:block;color:#294A1D;font-size:12px;font-weight:800;">
+                Fraction
+                <select
+                    id="${fractionId}"
+                    aria-label="Quantity fraction"
+                    onchange="${changeHandler}"
+                    style="box-sizing:border-box;width:100%;margin-top:4px;padding:9px 4px;border:2px solid #B8C9A5;border-radius:12px;background:white;color:#294A1D;font:800 14px Nunito,sans-serif;"
+                >${fractionOptions.join("")}</select>
+            </label>
+        </div>
+    `;
+}
+
+function readQuantityParts(wholeId, fractionId) {
+    const wholeInput = document.getElementById(wholeId);
+    const fractionInput = document.getElementById(fractionId);
+    if (!wholeInput || !fractionInput) return null;
+
+    const whole = Number(wholeInput.value);
+    const fraction = Number(fractionInput.value);
+
+    if (
+        !Number.isInteger(whole) ||
+        whole < 0 ||
+        whole > 100 ||
+        !Number.isFinite(fraction) ||
+        (
+            !lookupFractionOptions.some(option => Math.abs(option.value - fraction) < 0.000001) &&
+            !fractionInput.querySelector(`option[value="${fraction}"]`)
+        ) ||
+        whole + fraction <= 0 ||
+        whole + fraction > 100
+    ) {
+        return null;
+    }
+
+    return whole + fraction;
 }
 /* =========================================================
    CHANGE MEAL QUANTITY
@@ -7168,42 +7684,16 @@ function setMealQuantityParts(index) {
 
     if (!meal[index]) return;
 
-    const wholeInput = document.getElementById(
-        `mealQuantityWhole-${index}`
-    );
-
-    const fractionInput = document.getElementById(
+    const quantity = readQuantityParts(
+        `mealQuantityWhole-${index}`,
         `mealQuantityFraction-${index}`
     );
-
-    if (!wholeInput || !fractionInput) return;
-
-  let whole = Number(wholeInput.value);
-const fraction = Number(fractionInput.value);
-
-// If the user chooses a fraction while the whole quantity
-// is still the untouched default of 1, use the fraction alone.
-if (
-    fraction > 0 &&
-    whole === 1 &&
-    !wholeInput.dataset.userEdited
-) {
-    whole = 0;
-    wholeInput.value = "0";
-}
-
-    if (
-        !Number.isInteger(whole) ||
-        whole < 0 ||
-        whole > 100 ||
-        whole + fraction <= 0 ||
-        whole + fraction > 100
-    ) {
+    if (quantity == null) {
         renderMeal();
         return;
     }
 
-    meal[index].quantity = whole + fraction;
+    meal[index].quantity = quantity;
 
     saveData();
 
@@ -7469,6 +7959,94 @@ function getIdeaCarbsPerOunce(food) {
     const weight = weightedServing && Number((weightedServing.label.match(/(\d+(?:\.\d+)?)\s*oz/i) || [])[1]);
     return weight ? Number(weightedServing.carbs) / weight : null;
 }
+function parseServingMeasure(label) {
+    const match = String(label || "").match(
+        /^\s*((?:\d+\s+)?(?:\d+\s*\/\s*\d+|\d+(?:\.\d+)?|[¼½¾⅓⅔])?)\s*(cups?|tablespoons?|tbsp|teaspoons?|tsp|ounces?|oz|grams?|g)\b/i
+    );
+    if (!match) return null;
+
+    const amountText = match[1].trim();
+    const fractions = { "¼": 0.25, "½": 0.5, "¾": 0.75, "⅓": 1 / 3, "⅔": 2 / 3 };
+    const mixed = amountText.match(/^(\d+)\s+(\d+)\s*\/\s*(\d+)$/);
+    const simple = amountText.match(/^(\d+)\s*\/\s*(\d+)$/);
+    const amount = fractions[amountText] ??
+        (mixed ? Number(mixed[1]) + Number(mixed[2]) / Number(mixed[3])
+            : simple ? Number(simple[1]) / Number(simple[2])
+                : amountText ? Number(amountText) : 1);
+    const unitText = match[2].toLowerCase();
+    const key = /^(?:cup|cups)$/.test(unitText) ? "cup"
+        : /^(?:tablespoon|tablespoons|tbsp)$/.test(unitText) ? "tbsp"
+            : /^(?:teaspoon|teaspoons|tsp)$/.test(unitText) ? "tsp"
+                : /^(?:gram|grams|g)$/.test(unitText) ? "g" : "oz";
+    return amount > 0 ? {key, amount} : null;
+}
+function hasLegacyOunceAmount(item) {
+    return item?.ounces !== undefined &&
+        item.ounces !== null &&
+        item.ounces !== "" &&
+        Number.isFinite(Number(item.ounces));
+}
+function getRecipeIngredientUnit(food, item) {
+    const units = getLookupServingUnits(food);
+    const keyedUnit = units.find(unit => unit.key === item.servingUnitKey);
+    if (keyedUnit) return keyedUnit;
+
+    const legacyOzUnit = hasLegacyOunceAmount(item)
+        ? units.find(unit => unit.key === "oz")
+        : null;
+    if (legacyOzUnit) return legacyOzUnit;
+
+    const label = String(item.label || "");
+    const labelUnit = units.find(unit =>
+        unit.sourceLabel === label ||
+        unit.mealLabel === label ||
+        unit.label === label
+    );
+    if (labelUnit) return labelUnit;
+
+    const measure = parseServingMeasure(label);
+    if (measure) {
+        const measureUnit = units.find(unit => unit.key === measure.key);
+        if (measureUnit) return measureUnit;
+    }
+
+    return units.find(unit => unit.key === getDefaultLookupUnitKey(food, units)) || units[0];
+}
+function getRecipeIngredientQuantity(food, item) {
+    const quantity = Number(item.quantity) > 0 ? Number(item.quantity) : 1;
+    if (hasLegacyOunceAmount(item)) {
+        return Number(item.ounces) * quantity;
+    }
+    if (!item.servingUnitKey) {
+        const measure = parseServingMeasure(item.label);
+        if (measure) return measure.amount * quantity;
+    }
+    return quantity;
+}
+function getRecipeIngredientServing(food, item) {
+    const units = getLookupServingUnits(food);
+    const unit = item.servingUnitKey
+        ? units.find(entry => entry.key === item.servingUnitKey)
+        : hasLegacyOunceAmount(item)
+            ? units.find(entry => entry.key === "oz")
+            : null;
+    if (unit) return unit;
+
+    const serving = getFoodServings(food).find(entry => entry.label === item.label);
+    if (serving) {
+        return serving.calories == null &&
+            item.label === food.serving &&
+            food.calories != null
+            ? {...serving, calories:Number(food.calories)}
+            : serving;
+    }
+
+    return units.find(entry =>
+        entry.sourceLabel === item.label ||
+        entry.mealLabel === item.label ||
+        entry.label === item.label
+    );
+}
 function mealIdeaNutrition(idea, index) {
     const ingredients = Number.isInteger(index) ? getMealIdeaIngredients(index) : idea.ingredients;
 
@@ -7483,8 +8061,10 @@ function mealIdeaNutrition(idea, index) {
         const food = foods.find(entry => entry.name === item.food);
         const quantity = Number(item.quantity) > 0 ? Number(item.quantity) : 1;
 
-        if (food && Number.isFinite(Number(item.ounces)) && item.ounces !== "") {
-            const perOunce = getIdeaCarbsPerOunce(food);
+        if (food && hasLegacyOunceAmount(item)) {
+            const perOunce = getIdeaCarbsPerOunce(food) ??
+                getLookupServingUnits(food).find(unit => unit.key === "oz")?.carbs ??
+                null;
             if (perOunce !== null) return sum + perOunce * Number(item.ounces) * quantity;
         }
 
@@ -7503,8 +8083,13 @@ function mealIdeaCalories(idea) {
             calories = item.caloriesPerServing == null ? null : Number(item.caloriesPerServing);
         } else {
             const food = foods.find(entry => entry.name === item.food);
-            if (food && Number.isFinite(Number(item.ounces)) && item.ounces !== "" && food.caloriesPerOunce != null) {
-                calories = Number(food.caloriesPerOunce) * Number(item.ounces);
+            if (food && hasLegacyOunceAmount(item)) {
+                const perOunce = food.caloriesPerOunce == null
+                    ? getLookupServingUnits(food).find(unit => unit.key === "oz")?.calories
+                    : Number(food.caloriesPerOunce);
+                if (perOunce != null && Number.isFinite(Number(perOunce))) {
+                    calories = Number(perOunce) * Number(item.ounces);
+                }
             } else {
                 const serving = food && getUniqueMealServings(food).find(entry => entry.originalLabel === item.label || entry.label === item.label);
                 if (serving && serving.calories != null) calories = Number(serving.calories);
@@ -7537,7 +8122,7 @@ function updateCurrentMealRecipePreview() {
     if (!preview) return;
     const count = Math.max(1, Number(currentMealRecipeDraft.servings) || 1);
     const name = String(currentMealRecipeDraft.name || "").trim();
-    const mealIngredients = meal.map(item => ({food:item.name,label:item.servingLabel,quantity:Number(item.quantity || 1),isDrink:isDrinkMealItem(item)}));
+    const mealIngredients = meal.map(item => ({food:item.name,label:item.servingLabel,servingUnitKey:item.servingUnitKey,quantity:Number(item.quantity || 1),caloriesPerServing:item.caloriesPerServing,isDrink:isDrinkMealItem(item)}));
     const total = mealIdeaNutrition({ingredients:mealIngredients});
     const plate = mealIdeaPlateNutrition({ingredients:mealIngredients});
     const calorieInfo = mealIdeaCalories({ingredients:mealIngredients});
@@ -7585,12 +8170,15 @@ function saveCurrentMealAsMealIdea() {
     const ingredients = meal.map(item => ({
         food: item.name,
         label: item.servingLabel,
+        servingUnitKey: item.servingUnitKey,
         quantity: Number(item.quantity || 1),
+        caloriesPerServing: item.caloriesPerServing,
         isDrink: isDrinkMealItem(item)
     }));
 
     const totalCarbs = mealIdeaNutrition({ ingredients });
     const plateCarbs = mealIdeaPlateNutrition({ ingredients });
+    const calorieInfo = mealIdeaCalories({ingredients});
 
     let mealIdeasLocal = [];
 
@@ -7612,6 +8200,7 @@ function saveCurrentMealAsMealIdea() {
         ingredients,
         totalCarbs,
         plateCarbs,
+        totalCalories: calorieInfo.complete ? calorieInfo.total : null,
         servings,
         portion,
         category,
@@ -7689,7 +8278,7 @@ function saveCurrentMealAsRecipe() {
     document.getElementById("currentMealRecipeInstructions")?.value
     ?? currentMealRecipeDraft.instructions
     ?? ""
-).trim(); const ingredients = meal.map(item => ({food:item.name,label:item.servingLabel,quantity:Number(item.quantity || 1),isDrink:isDrinkMealItem(item)}));
+).trim(); const ingredients = meal.map(item => ({food:item.name,label:item.servingLabel,servingUnitKey:item.servingUnitKey,quantity:Number(item.quantity || 1),caloriesPerServing:item.caloriesPerServing,isDrink:isDrinkMealItem(item)}));
     const totalCarbs = mealIdeaNutrition({ingredients});
     const plateCarbs = mealIdeaPlateNutrition({ingredients});
     const calorieInfo = mealIdeaCalories({ingredients});
@@ -7883,27 +8472,71 @@ function updateSavedRecipeDraftIngredient(id, ingredientIndex, field, value) {
     if (!draft) return;
     const item = draft.ingredients[ingredientIndex];
     if (!item) return;
-  if (field === "food") {
+    if (field === "food") {
+        if (item.custom === true) return;
 
-    if (item.custom === true) return;
+        const food = foods.find(entry => entry.name === value);
+        if (!food) return;
+        const units = getLookupServingUnits(food);
+        const serving = units.find(unit => unit.key === getDefaultLookupUnitKey(food, units)) || units[0];
+        if (!serving) return;
 
-    const food = foods.find(entry => entry.name === value);
-
-    if (!food) return;
-        const servings = getFoodServings(food);
-        const defaultServing = servings.find(serving => /1\/4 lb package/i.test(serving.label)) || servings[0];
-        draft.ingredients[ingredientIndex] = {food:food.name,label:defaultServing.label,quantity:Number(item.quantity || 1),isDrink:food.category === "Drinks",...(item.ounces !== undefined ? {ounces:item.ounces} : {})};
-    } else if (field === "label") {
-        item.label = value;
+        const previousFood = foods.find(entry => entry.name === item.food);
+        const quantity = previousFood
+            ? getRecipeIngredientQuantity(previousFood, item)
+            : Number(item.quantity || 1);
+        draft.ingredients[ingredientIndex] = {
+            food: food.name,
+            label: serving.mealLabel,
+            servingUnitKey: serving.key,
+            quantity,
+            isDrink: food.category === "Drinks"
+        };
+    } else if (field === "serving") {
+        const food = foods.find(entry => entry.name === item.food);
+        const unit = food && getLookupServingUnits(food).find(entry => entry.key === value);
+        if (!food || !unit) return;
+        item.quantity = getRecipeIngredientQuantity(food, item);
+        item.label = unit.mealLabel;
+        item.servingUnitKey = unit.key;
         delete item.ounces;
     } else if (field === "quantity") {
         const quantity = Number(value);
-        if (Number.isFinite(quantity) && quantity >= 0.25) item.quantity = quantity;
+        if (Number.isFinite(quantity) && quantity > 0) {
+            item.quantity = quantity;
+            delete item.ounces;
+        }
     } else if (field === "ounces") {
         const ounces = Number(value);
         if (value === "") delete item.ounces;
         else if (Number.isFinite(ounces) && ounces >= 0) item.ounces = ounces;
     }
+    openMyCruncher();
+}
+function setSavedRecipeDraftQuantityParts(id, ingredientIndex) {
+    const quantity = readQuantityParts(
+        `savedRecipeQuantityWhole-${escapeQuotes(id)}-${ingredientIndex}`,
+        `savedRecipeQuantityFraction-${escapeQuotes(id)}-${ingredientIndex}`
+    );
+    if (quantity == null) {
+        openMyCruncher();
+        return;
+    }
+
+    const draft = getSavedRecipeDraft(id);
+    const item = draft?.ingredients[ingredientIndex];
+    if (!item) return;
+
+    item.quantity = quantity;
+    if (item.custom !== true) {
+        const food = foods.find(entry => entry.name === item.food);
+        const unit = food && getRecipeIngredientUnit(food, item);
+        if (unit) {
+            item.label = unit.mealLabel;
+            item.servingUnitKey = unit.key;
+        }
+    }
+    delete item.ounces;
     openMyCruncher();
 }
 function removeSavedRecipeIngredient(id, ingredientIndex) {
@@ -7933,13 +8566,16 @@ function addSavedRecipeIngredient(id) {
 
     const draft = getSavedRecipeDraft(id);
 
-    const servings = getFoodServings(food);
-
-    const serving = servings.find(item => /1\/4 lb package/i.test(item.label)) || servings[0];
+    const servings = getLookupServingUnits(food);
+    const serving = servings.find(item =>
+        item.key === getDefaultLookupUnitKey(food, servings)
+    ) || servings[0];
+    if (!serving) return;
 
     draft.ingredients.push({
         food: food.name,
-        label: serving.label,
+        label: serving.mealLabel,
+        servingUnitKey: serving.key,
         quantity: 1,
         isDrink: food.category === "Drinks"
     });
@@ -8131,27 +8767,67 @@ function updateIdeaFood(index, ingredientIndex, foodName) {
     const food = foods.find(entry => entry.name === foodName);
     if (!food) return;
     const ingredients = getMealIdeaIngredients(index);
-    const servings = getFoodServings(food);
-    const preferredServing = servings.find(serving => /1\/4 lb package/i.test(serving.label)) || servings[0];
-    ingredients[ingredientIndex] = {food: food.name, label: preferredServing.label, ...(ingredients[ingredientIndex].ounces !== undefined ? {ounces: ingredients[ingredientIndex].ounces} : {})};
+    const units = getLookupServingUnits(food);
+    const preferredServing = units.find(unit =>
+        unit.key === getDefaultLookupUnitKey(food, units)
+    ) || units[0];
+    if (!preferredServing) return;
+
+    const previous = ingredients[ingredientIndex];
+    const previousFood = foods.find(entry => entry.name === previous?.food);
+    const quantity = previousFood
+        ? getRecipeIngredientQuantity(previousFood, previous)
+        : Number(previous?.quantity || 1);
+    ingredients[ingredientIndex] = {
+        food: food.name,
+        label: preferredServing.mealLabel,
+        servingUnitKey: preferredServing.key,
+        quantity,
+        isDrink: food.category === "Drinks"
+    };
     mealIdeaEdits[index] = ingredients;
     localStorage.setItem("carbCruncherIdeaEdits", JSON.stringify(mealIdeaEdits));
     autoSaveCustomizedIdea(index);
     renderMealIdeaCards();
 }
-function updateIdeaOunces(index, ingredientIndex, value) {
+function updateIdeaServing(index, ingredientIndex, unitKey) {
     const ingredients = getMealIdeaIngredients(index);
-    const ounces = Number(value);
-    if (value === "") delete ingredients[ingredientIndex].ounces;
-    else if (Number.isFinite(ounces) && ounces >= 0) ingredients[ingredientIndex].ounces = ounces;
+    const item = ingredients[ingredientIndex];
+    const food = foods.find(entry => entry.name === item?.food);
+    const serving = food && getLookupServingUnits(food).find(entry => entry.key === unitKey);
+    if (!item || !food || !serving) return;
+
+    item.quantity = getRecipeIngredientQuantity(food, item);
+    item.label = serving.mealLabel;
+    item.servingUnitKey = serving.key;
+    delete item.ounces;
     mealIdeaEdits[index] = ingredients;
     localStorage.setItem("carbCruncherIdeaEdits", JSON.stringify(mealIdeaEdits));
     autoSaveCustomizedIdea(index);
     renderMealIdeaCards();
 }
-function updateIdeaServing(index, ingredientIndex, label) {
+function setIdeaQuantityParts(index, ingredientIndex) {
+    const quantity = readQuantityParts(
+        `ideaQuantityWhole-${index}-${ingredientIndex}`,
+        `ideaQuantityFraction-${index}-${ingredientIndex}`
+    );
+    if (quantity == null) {
+        renderMealIdeaCards();
+        return;
+    }
+
     const ingredients = getMealIdeaIngredients(index);
-    ingredients[ingredientIndex].label = label;
+    const item = ingredients[ingredientIndex];
+    const food = foods.find(entry => entry.name === item?.food);
+    if (!item || !food) return;
+
+    const serving = getRecipeIngredientUnit(food, item);
+    item.quantity = quantity;
+    if (serving) {
+        item.label = serving.mealLabel;
+        item.servingUnitKey = serving.key;
+    }
+    delete item.ounces;
     mealIdeaEdits[index] = ingredients;
     localStorage.setItem("carbCruncherIdeaEdits", JSON.stringify(mealIdeaEdits));
     autoSaveCustomizedIdea(index);
@@ -8173,10 +8849,19 @@ function addIdeaIngredient(index) {
         if (input) { input.setCustomValidity("Choose a food from the suggestions."); input.reportValidity(); }
         return;
     }
-    const servings = getFoodServings(food);
-    const preferredServing = servings.find(serving => /1\/4 lb package/i.test(serving.label)) || servings[0];
+    const servings = getLookupServingUnits(food);
+    const preferredServing = servings.find(serving =>
+        serving.key === getDefaultLookupUnitKey(food, servings)
+    ) || servings[0];
+    if (!preferredServing) return;
     const ingredients = getMealIdeaIngredients(index);
-    ingredients.push({food: food.name, label: preferredServing.label});
+    ingredients.push({
+        food: food.name,
+        label: preferredServing.mealLabel,
+        servingUnitKey: preferredServing.key,
+        quantity: 1,
+        isDrink: food.category === "Drinks"
+    });
     mealIdeaEdits[index] = ingredients;
     localStorage.setItem("carbCruncherIdeaEdits", JSON.stringify(mealIdeaEdits));
     autoSaveCustomizedIdea(index);
@@ -8189,7 +8874,8 @@ function autoSaveCustomizedIdea(index) {
     const draft = ideaRecipeDrafts[index] || {};
     const ingredients = getMealIdeaIngredients(index).map(item=>({...item}));
     const totalCarbs = mealIdeaNutrition(mealIdeas[index], index);
-    const recipe = {id:existing?.id || `${Date.now()}-${Math.random().toString(36).slice(2,8)}`, autoIdeaIndex:index, name:String(draft.name || existing?.name || mealIdeas[index].name).trim(), ingredients, totalCarbs, servings:Math.max(1,Number(draft.servings || existing?.servings)||1), portion:draft.portion || existing?.portion || "plate", category:draft.category || existing?.category || mealIdeas[index].category, createdAt:existing?.createdAt || new Date().toISOString()};
+    const calorieInfo = mealIdeaCalories({ingredients});
+    const recipe = {id:existing?.id || `${Date.now()}-${Math.random().toString(36).slice(2,8)}`, autoIdeaIndex:index, name:String(draft.name || existing?.name || mealIdeas[index].name).trim(), ingredients, totalCarbs, totalCalories:calorieInfo.complete ? calorieInfo.total : null, servings:Math.max(1,Number(draft.servings || existing?.servings)||1), portion:draft.portion || existing?.portion || "plate", category:draft.category || existing?.category || mealIdeas[index].category, createdAt:existing?.createdAt || new Date().toISOString()};
     if (existing) Object.assign(existing,recipe); else savedRecipes.push(recipe);
     localStorage.setItem("carbCruncherRecipes",JSON.stringify(savedRecipes));
 }
@@ -8251,6 +8937,10 @@ function renderPantryChips() {
 }
 function renderMealIdeaCards() {
     const box = document.getElementById("mealIdeaCards"); if (!box) return;
+    const editingCard = adjustingMealIdeaIndex >= 0
+        ? box.querySelector(`[data-meal-idea-index="${adjustingMealIdeaIndex}"]`)
+        : null;
+    const editingCardTop = editingCard?.getBoundingClientRect().top ?? null;
     box.classList.add("idea-grid");
     const available = mealIdeas.map((baseIdea,index) => {
         const custom = mealIdeaCustomizations[mealIdeaCustomizationKey(baseIdea, index)] || {};
@@ -8263,6 +8953,7 @@ function renderMealIdeaCards() {
     }).sort((a,b)=>Number(b.total<=b.target)-Number(a.total<=a.target) || b.matches-a.matches || a.total-b.total);
     const ideaCards = available.map(idea => {
        const editorOpen = adjustingMealIdeaIndex === idea.index;
+        const ideaCalories = mealIdeaCalories({ingredients:idea.ingredients});
         const editor = editorOpen ? `<div onclick="event.stopPropagation()" onkeydown="event.stopPropagation()" style="margin-top:14px;border-top:1px solid #D9E1D1;padding-top:14px;">
             <h4 style="margin:0 0 4px;color:#294A1D;">Edit recipe details</h4>
             <label style="display:block;margin:10px 0 5px;color:#294A1D;font-weight:800;font-size:13px;">Recipe name</label>
@@ -8276,13 +8967,25 @@ function renderMealIdeaCards() {
             <h4 style="margin:0 0 4px;color:#294A1D;">Adjust ingredients</h4><p style="margin:0 0 10px;color:#687064;font-size:12px;">Edit what goes in this recipe and adjust amounts below.</p>
             ${idea.ingredients.length ? idea.ingredients.map((item,ingredientIndex)=>{
                 const food=foods.find(entry=>entry.name===item.food);
-                const servings=food?getFoodServings(food):[];
-                return `<div style="display:grid;grid-template-columns:minmax(105px,1fr) minmax(130px,1.4fr) auto;gap:7px;align-items:center;margin:8px 0;"><select aria-label="Ingredient" onchange="updateIdeaFood(${idea.index},${ingredientIndex},this.value)" style="min-width:0;padding:8px;border:1px solid #C8D3C0;border-radius:10px;background:white;">${foods.map(entry=>`<option value="${escapeHTML(entry.name)}" ${entry.name===item.food?'selected':''}>${escapeHTML(entry.name)}</option>`).join("")}</select><select aria-label="Serving size for ${escapeHTML(item.food)}" onchange="updateIdeaServing(${idea.index},${ingredientIndex},this.value)" style="min-width:0;padding:8px;border:1px solid #C8D3C0;border-radius:10px;background:white;">${servings.map(serving=>`<option value="${escapeHTML(serving.label)}" ${serving.label===item.label?'selected':''}>${escapeHTML(serving.label)} · ${formatCarbs(Number(serving.carbs)||0)}g</option>`).join("")}</select><button aria-label="Remove ${escapeHTML(item.food)}" onclick="removeIdeaIngredient(${idea.index},${ingredientIndex})" style="border:0;background:#F2E8E0;color:#7A4637;border-radius:9px;padding:8px 10px;font-weight:800;">×</button></div><label style="display:flex;align-items:center;gap:8px;margin:0 0 12px 2px;color:#687064;font-size:12px;font-weight:700;">Custom amount in ounces <input type="number" min="0" step="0.1" placeholder="e.g. 10" value="${item.ounces ?? ""}" onchange="updateIdeaOunces(${idea.index},${ingredientIndex},this.value)" style="width:92px;padding:7px 9px;border:1px solid #C8D3C0;border-radius:9px;font:inherit;"><span>by weight</span></label>`;
+                const servings=food?getLookupServingUnits(food):[];
+                const selectedServing=food?getRecipeIngredientUnit(food,item):null;
+                const quantity=food?getRecipeIngredientQuantity(food,item):Number(item.quantity)||1;
+                return `<div style="display:grid;grid-template-columns:minmax(105px,1fr) minmax(130px,1.4fr) auto;gap:7px;align-items:center;margin:8px 0;">
+                    <select aria-label="Ingredient" onchange="updateIdeaFood(${idea.index},${ingredientIndex},this.value)" style="min-width:0;padding:8px;border:1px solid #C8D3C0;border-radius:10px;background:white;">${foods.map(entry=>`<option value="${escapeHTML(entry.name)}" ${entry.name===item.food?'selected':''}>${escapeHTML(entry.name)}</option>`).join("")}</select>
+                    <select aria-label="Serving size for ${escapeHTML(item.food)}" onchange="updateIdeaServing(${idea.index},${ingredientIndex},this.value)" style="min-width:0;padding:8px;border:1px solid #C8D3C0;border-radius:10px;background:white;">${servings.map(serving=>`<option value="${escapeHTML(serving.key)}" ${serving.key===selectedServing?.key?'selected':''}>${escapeHTML(serving.label)} · ${formatCarbs(Number(serving.carbs)||0)}g</option>`).join("")}</select>
+                    <button aria-label="Remove ${escapeHTML(item.food)}" onclick="removeIdeaIngredient(${idea.index},${ingredientIndex})" style="border:0;background:#F2E8E0;color:#7A4637;border-radius:9px;padding:8px 10px;font-weight:800;">×</button>
+                </div>
+                ${food ? renderQuantityPartsControls(
+                    quantity,
+                    `ideaQuantityWhole-${idea.index}-${ingredientIndex}`,
+                    `ideaQuantityFraction-${idea.index}-${ingredientIndex}`,
+                    `setIdeaQuantityParts(${idea.index},${ingredientIndex})`
+                ) : ""}`;
             }).join("") : `<p style="color:#687064;">No ingredients yet. Add one below.</p>`}
             <label for="idea-add-search-${idea.index}" style="display:block;margin:14px 0 6px;color:#294A1D;font-size:13px;font-weight:800;">Search foods to add</label>
             <div style="display:flex;gap:8px;flex-wrap:wrap;"><input id="idea-add-search-${idea.index}" type="search" list="idea-food-options-${idea.index}" placeholder="Start typing a food" oninput="this.setCustomValidity('')" style="flex:1;min-width:160px;padding:10px;border:1px solid #C8D3C0;border-radius:10px;font:inherit;"><datalist id="idea-food-options-${idea.index}">${foods.map(food=>`<option value="${escapeHTML(food.name)}"></option>`).join("")}</datalist><button onclick="addIdeaIngredient(${idea.index})" style="border:0;background:#3F6F2A;color:white;border-radius:11px;padding:10px 13px;font-weight:800;">Add</button></div>
             <p style="margin:6px 0;color:#687064;font-size:12px;">After adding, use the serving options on the ingredient row to adjust the amount.</p>
-            <div style="margin-top:13px;padding:12px;background:#E4EBDD;border-radius:12px;color:#294A1D;font-weight:800;text-align:right;">Batch total: ${formatCarbs(idea.total)}g carbs</div>
+            <div style="margin-top:13px;padding:12px;background:#E4EBDD;border-radius:12px;color:#294A1D;font-weight:800;text-align:right;">Batch total: ${formatCarbs(idea.total)}g carbs · ${ideaCalories.complete ? `${Math.round(ideaCalories.total)} cal` : `Calories incomplete · ${Math.round(ideaCalories.subtotal)} cal subtotal`}</div>
             <div style="margin-top:12px;padding:14px;background:#F5F3E9;border-radius:14px;">
                 <h4 style="margin:0 0 8px;color:#294A1D;">${appPreferences.recipeSaving === "automatic" ? "Saved recipe" : "Save to My Recipes"}</h4>
                 <p style="margin:0 0 10px;color:#687064;font-size:12px;">${appPreferences.recipeSaving === "automatic" ? "Your ingredient changes are saved automatically. You can rename the recipe and set an approximate batch size here." : "Amounts above are for the whole batch. Enter an approximate number of bowls or plates; you can adjust it later after cooking."}</p>
@@ -8363,7 +9066,7 @@ function renderMealIdeaCards() {
         const detailIngredients = idea.ingredients.map(item=>`${cleanAmount(item.label)} ${item.food}`.trim()).join(" · ");
        const ideaExpanded = openMealIdeaIndex === idea.index;
         const detailsOpen = openIdeaDetailsIndex === idea.index;
-        return {html:`<article class="idea-card" onclick="toggleMealIdea(${idea.index})" role="button" tabindex="0" onkeydown="if(event.target===this&&(event.key==='Enter'||event.key===' ')){event.preventDefault();toggleMealIdea(${idea.index})}" aria-expanded="${editorOpen}">
+        return {html:`<article class="idea-card" data-meal-idea-index="${idea.index}" onclick="toggleMealIdea(${idea.index})" role="button" tabindex="0" onkeydown="if(event.target===this&&(event.key==='Enter'||event.key===' ')){event.preventDefault();toggleMealIdea(${idea.index})}" aria-expanded="${editorOpen}">
             <div class="idea-photo"><img class="${idea.image === './Carbs%20logo.png' ? 'idea-logo-image' : ''}" src="${idea.image}" alt="${escapeHTML(idea.name)}" loading="lazy" onerror="this.style.display='none'"><button class="idea-details-toggle" type="button" aria-label="Show ingredients and photo credit" onclick="event.stopPropagation();toggleIdeaDetails(${idea.index})">i</button><div class="idea-hover-details ${detailsOpen?'show':''}" onclick="event.stopPropagation()"><p><strong>Ingredients and amounts</strong></p><p>${escapeHTML(detailIngredients)}</p><p><strong>Serving:</strong> about 1 plate or bowl. Amounts are estimates.</p><p><strong>Photo:</strong> ${mealIdeaCustomizations[mealIdeaCustomizationKey(mealIdeas[idea.index],idea.index)]?.photoData ? "Your photo" : `<a href="${idea.source}" target="_blank" rel="noopener noreferrer">${escapeHTML(idea.photo || "Photo source")}</a>`}</p>${idea.inspirationUrl?`<p><strong>Pinterest inspiration:</strong> <a href="${idea.inspirationUrl}" target="_blank" rel="noopener noreferrer">View pin</a></p>`:""}</div></div>
            <div class="idea-card-summary"><h3>${escapeHTML(idea.name)}</h3><strong>About ${formatCarbs(idea.total)}g carbs per serving</strong>${ideaPantry.length?`<div style="color:#687064;font-size:11px;margin-top:4px;">Uses ${idea.matches} foods you have</div>`:""}</div>
 
@@ -8389,6 +9092,7 @@ ${ideaExpanded ? `
             <button type="button" onclick="event.stopPropagation();saveMealIdeaRecipe(${idea.index})" style="border:0;background:#E4EBDD;color:#294A1D;border-radius:9px;padding:8px 11px;font-size:12px;font-weight:800;cursor:pointer;">
                 Save to My Recipes
             </button>
+            ${appPreferences.diaryEnabled ? `<button type="button" onclick="event.stopPropagation();recordMealIdeaToDiary(${idea.index},'idea-diary-status-${idea.index}')" style="border:0;background:#E4EBDD;color:#294A1D;border-radius:9px;padding:8px 11px;font-size:12px;font-weight:800;cursor:pointer;">Save to Diary</button><span id="idea-diary-status-${idea.index}" role="status" aria-live="polite" style="color:#596454;font-size:12px;"></span>` : ""}
         </div>
     </div>
 ` : ""}
@@ -8399,6 +9103,12 @@ ${editor}
     const savedCards = renderSavedRecipeIdeaCards(mealIdeaCategory);
     const mixedCards = [...ideaCards,...savedCards].sort((a,b)=>Number(b.withinTarget)-Number(a.withinTarget)||b.matches-a.matches||a.total-b.total).map(card=>card.html);
     box.innerHTML = mixedCards.length ? mixedCards.join("") : `<div style="grid-column:1/-1;background:#FFFDF7;border:2px solid #D9E1D1;border-radius:20px;padding:22px;color:#596454;text-align:center;">No meal ideas match what you have on hand and the current filters. Try removing an ingredient or turn off the carb target.</div>`;
+    if (editingCardTop !== null) {
+        const updatedEditingCard = box.querySelector(`[data-meal-idea-index="${adjustingMealIdeaIndex}"]`);
+        if (updatedEditingCard) {
+            window.scrollBy(0, updatedEditingCard.getBoundingClientRect().top - editingCardTop);
+        }
+    }
 }
 
 function renderSavedRecipeIdeaCards(categoryFilter = "All") {
@@ -8438,6 +9148,7 @@ function renderSavedRecipeIdeaCards(categoryFilter = "All") {
             const target = getMealIdeaTarget({
                 category: recipe.category || targetIdea?.category || "Dinner"
             });
+            const diaryStatusId = `idea-recipe-diary-status-${encodeURIComponent(id).replaceAll("'", "%27")}`;
 
             const cardOpen = openSavedIdeaCardId === id;
             const savedRecipeDetails = cardOpen
@@ -8457,6 +9168,7 @@ function renderSavedRecipeIdeaCards(categoryFilter = "All") {
             const actions = cardOpen
                 ? `<div class="idea-card-actions" onclick="event.stopPropagation();">
                     <button type="button" onclick="toggleSavedRecipeEditor('${escapeQuotes(id)}')" style="border:0;background:#3F6F2A;color:white;border-radius:9px;padding:8px 11px;font-size:12px;font-weight:800;cursor:pointer;">Adjust recipe</button>
+                    ${appPreferences.diaryEnabled ? `<button type="button" onclick="recordSavedRecipeToDiary('${escapeQuotes(id)}','${diaryStatusId}')" style="border:0;background:#E4EBDD;color:#294A1D;border-radius:9px;padding:8px 11px;font-size:12px;font-weight:800;cursor:pointer;">Save to Diary</button><span id="${diaryStatusId}" role="status" aria-live="polite" style="color:#596454;font-size:12px;"></span>` : ""}
                     <label style="position:relative;display:inline-flex;align-items:center;border:1px solid #C8D3C0;background:#FFFDF7;color:#294A1D;border-radius:9px;padding:7px 10px;font-size:12px;font-weight:800;cursor:pointer;">
                         📷 ${recipe.photoData ? "Change photo" : "Add photo"}
                         <input type="file" accept="image/*" aria-label="Add or change picture for ${escapeHTML(recipe.name)}" onchange="saveSavedRecipePicture('${escapeQuotes(id)}',this.files?.[0])" style="position:absolute;width:1px;height:1px;opacity:0;">
@@ -8672,7 +9384,7 @@ function openMyCruncher() {
 
         `
 
-            <p style="color:#687064;margin-bottom:16px;font-weight:700;">${appPreferences.name ? `Hi, ${escapeHTML(appPreferences.name)}. ` : ""}Your saved recipes and food diary are here. Use what you learn in the kitchen, with or without the app.</p>
+            <p style="color:#687064;margin-bottom:16px;font-weight:700;">${appPreferences.name ? `Hi, ${escapeHTML(appPreferences.name)}. ` : ""}Your saved recipes and favorite foods are here. Use what you learn in the kitchen, with or without the app.</p>
 
             <div style="background:#FFFDF7;border:2px solid #D9E1D1;border-radius:24px;padding:20px;margin-bottom:15px;">
                 <h3 style="color:#294A1D;margin:0 0 10px;">My Recipes</h3>
@@ -8728,8 +9440,12 @@ function openMyCruncher() {
                     const calorieInfo = mealIdeaCalories({ingredients});
                     const plateTotal = draft ? savedRecipeDraftPlateCarbs(id) : (recipe.plateCarbs === undefined ? mealIdeaPlateNutrition({ingredients}) : Number(recipe.plateCarbs) || 0);
                     const portionOptions = ["plate","bowl","serving"].map(option=>`<option value="${option}" ${(String(portion).toLowerCase()==="bowl/plate"?"plate":String(portion).toLowerCase())===option?'selected':''}>${option}</option>`).join("");
+                    const diaryStatusId = `my-recipe-diary-status-${encodeURIComponent(id).replaceAll("'", "%27")}`;
+                    const diaryAction = appPreferences.diaryEnabled
+                        ? `<button type="button" onclick="recordSavedRecipeToDiary('${escapeQuotes(id)}','${diaryStatusId}')" style="border:0;background:#E4EBDD;color:#294A1D;border-radius:9px;padding:8px 11px;font-size:12px;font-weight:800;cursor:pointer;">Save to Diary</button><span id="${diaryStatusId}" role="status" aria-live="polite" style="color:#596454;font-size:12px;"></span>`
+                        : "";
                     const editor = draft ? `<div class="my-recipe-editor" onclick="event.stopPropagation()" style="margin-top:14px;padding-top:14px;border-top:1px solid #D9E1D1;">
-                        <h4 style="margin:0 0 6px;color:#294A1D;">Customize recipe</h4><p style="margin:0 0 10px;color:#687064;font-size:12px;line-height:1.45;">Choose a serving size, then set how many you eat (for example, 3 crackers). Carb estimates update for the batch and each plate.</p>
+                        <h4 style="margin:0 0 6px;color:#294A1D;">Customize recipe</h4><p style="margin:0 0 10px;color:#687064;font-size:12px;line-height:1.45;">Choose a serving size, then set how many you eat (for example, 3 crackers). Carb and calorie totals update for the batch and each plate.</p>
                        <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(110px,0.7fr);gap:10px;margin-bottom:10px;">
 
     <div>
@@ -8778,39 +9494,27 @@ function openMyCruncher() {
                 >×</button>
             </div>
 
-           <div style="display:flex;align-items:center;gap:6px;margin:0 0 10px 0;">
-
-    <label
-        style="color:#294A1D;font-size:12px;font-weight:800;white-space:nowrap;"
-        for="saved-recipe-quantity-${escapeQuotes(id)}-${ingredientIndex}"
-    >
-        Qty
-    </label>
-
-    <input
-        id="saved-recipe-quantity-${escapeQuotes(id)}-${ingredientIndex}"
-        type="number"
-        min="0.25"
-        step="0.25"
-        value="${Number(item.quantity)||1}"
-        onchange="updateSavedRecipeDraftIngredient('${escapeQuotes(id)}',${ingredientIndex},'quantity',this.value)"
-        style="width:58px;padding:7px;border:1px solid #C8D3C0;border-radius:8px;font:inherit;text-align:center;"
-    >
-
-</div>
+            ${renderQuantityPartsControls(
+                item.quantity,
+                `savedRecipeQuantityWhole-${escapeQuotes(id)}-${ingredientIndex}`,
+                `savedRecipeQuantityFraction-${escapeQuotes(id)}-${ingredientIndex}`,
+                `setSavedRecipeDraftQuantityParts('${escapeQuotes(id)}',${ingredientIndex})`
+            )}
         </div>`;
     }
 
     const food=foods.find(entry=>entry.name===item.food);
-    const foodServings=food?getFoodServings(food):[];
+    const foodServings=food?getLookupServingUnits(food):[];
+    const selectedServing=food?getRecipeIngredientUnit(food,item):null;
+    const selectedQuantity=food?getRecipeIngredientQuantity(food,item):Number(item.quantity)||1;
 
     return `<div style="display:grid;grid-template-columns:minmax(100px,1fr) minmax(125px,1.2fr) auto;gap:6px;align-items:center;margin:8px 0;">
         <select aria-label="Recipe ingredient" onchange="updateSavedRecipeDraftIngredient('${escapeQuotes(id)}',${ingredientIndex},'food',this.value)" style="min-width:0;padding:7px;border:1px solid #C8D3C0;border-radius:9px;background:white;">
             ${foods.map(entry=>`<option value="${escapeHTML(entry.name)}" ${entry.name===item.food?'selected':''}>${escapeHTML(entry.name)}</option>`).join("")}
         </select>
 
-        <select aria-label="Serving size" onchange="updateSavedRecipeDraftIngredient('${escapeQuotes(id)}',${ingredientIndex},'label',this.value)" style="min-width:0;padding:7px;border:1px solid #C8D3C0;border-radius:9px;background:white;">
-            ${foodServings.map(serving=>`<option value="${escapeHTML(serving.label)}" ${serving.label===item.label?'selected':''}>${escapeHTML(serving.label)} · ${formatCarbs(Number(serving.carbs)||0)}g</option>`).join("")}
+        <select aria-label="Serving size" onchange="updateSavedRecipeDraftIngredient('${escapeQuotes(id)}',${ingredientIndex},'serving',this.value)" style="min-width:0;padding:7px;border:1px solid #C8D3C0;border-radius:9px;background:white;">
+            ${foodServings.map(serving=>`<option value="${escapeHTML(serving.key)}" ${serving.key===selectedServing?.key?'selected':''}>${escapeHTML(serving.label)} · ${formatCarbs(Number(serving.carbs)||0)}g</option>`).join("")}
         </select>
 
         <button
@@ -8820,31 +9524,12 @@ function openMyCruncher() {
         >×</button>
     </div>
 
-    <label style="display:flex;align-items:center;gap:7px;margin:0 0 10px;color:#294A1D;font-size:12px;font-weight:800;">
-        Quantity of selected serving
-        <input
-            type="number"
-            min="0.25"
-            step="0.25"
-            value="${Number(item.quantity)||1}"
-            onchange="updateSavedRecipeDraftIngredient('${escapeQuotes(id)}',${ingredientIndex},'quantity',this.value)"
-            style="width:72px;padding:7px;border:1px solid #C8D3C0;border-radius:8px;font:inherit;"
-        >
-    </label>
-
-    ${appPreferences.measurementStyle==="exact"?`<label style="display:flex;align-items:center;gap:7px;margin:0 0 10px;color:#687064;font-size:12px;font-weight:700;">
-        Custom amount in ounces
-        <input
-            type="number"
-            min="0"
-            step="0.1"
-            placeholder="e.g. 10"
-            value="${item.ounces ?? ""}"
-            onchange="updateSavedRecipeDraftIngredient('${escapeQuotes(id)}',${ingredientIndex},'ounces',this.value)"
-            style="width:82px;padding:7px;border:1px solid #C8D3C0;border-radius:8px;font:inherit;"
-        >
-        by weight
-    </label>`:""}`;
+    ${renderQuantityPartsControls(
+        selectedQuantity,
+        `savedRecipeQuantityWhole-${escapeQuotes(id)}-${ingredientIndex}`,
+        `savedRecipeQuantityFraction-${escapeQuotes(id)}-${ingredientIndex}`,
+        `setSavedRecipeDraftQuantityParts('${escapeQuotes(id)}',${ingredientIndex})`
+    )}`;
 }).join("") : g`<p style="color:#687064;">No ingredients yet.</p>`}
                         
 
@@ -8997,8 +9682,6 @@ function openMyCruncher() {
                 </div>
             </div>
 
-
-            ${appPreferences.diaryEnabled ? `<div style="background:#FFFDF7;border:2px solid #D9E1D1;border-radius:24px;padding:20px;margin-bottom:15px;"><h3 style="color:#294A1D;margin:0 0 8px;">My Food Diary</h3><p style="color:#596454;font-size:14px;line-height:1.5;margin:0 0 10px;">Saved on this device. Carb amounts are estimates. Entries include foods and portions only; this app does not calculate other nutrition facts.</p>${foodDiaryEntries.length ? [...foodDiaryEntries].reverse().map(entry=>`<div style="padding:12px 0;border-bottom:1px solid #D9E1D1;"><strong style="color:#294A1D;">${escapeHTML(entry.mealType)} · ${escapeHTML(new Date(entry.date).toLocaleString())}</strong><div style="color:#596454;font-size:14px;line-height:1.5;margin-top:5px;">${entry.items.map(item=>`${escapeHTML(item.portion)} ${escapeHTML(item.food)} (${formatCarbs(item.carbs)}g)`).join(" · ")}</div><strong style="display:block;color:#3F6F2A;margin-top:5px;">Meal estimate: ${formatCarbs(entry.totalCarbs)}g carbs</strong></div>`).join("") : `<p style="color:#687064;">No diary entries yet. Add a meal from Build a Meal.</p>`}<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;"><button onclick="exportFoodDiary()" ${foodDiaryEntries.length?'':'disabled'} style="border:0;background:#3F6F2A;color:white;border-radius:9px;padding:9px 11px;font-weight:800;">Export diary as CSV</button><button onclick="clearFoodDiary()" ${foodDiaryEntries.length?'':'disabled'} style="border:0;background:#F2E8E0;color:#7A4637;border-radius:9px;padding:9px 11px;font-weight:800;">Clear diary</button></div></div>` : ""}
 
             <div style="
                 background: #FFFDF7;
@@ -9303,6 +9986,7 @@ function applyAppPreferences() {
     document.body.classList.toggle("font-extra-large", appPreferences.fontSize === "extra-large");
     document.body.classList.toggle("font-arial", appPreferences.fontFamily === "arial");
     document.body.classList.toggle("font-verdana", appPreferences.fontFamily === "verdana");
+    updateFoodDiaryHomeOption();
 }
 function saveAppPreferences() {
     appPreferences = {

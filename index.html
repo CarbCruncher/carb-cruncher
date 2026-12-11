@@ -2981,7 +2981,7 @@ function showScreen(title, content) {
     app.classList.remove("home-layout");
     app.classList.add("screen-open");
     app.classList.toggle("settings-wide", title === "Settings");
-    app.classList.toggle("content-wide", ["Quick Look Up", "Build a Plate", "What Can I Make?", "Learning", "My Carb Cruncher"].includes(title));
+    app.classList.toggle("content-wide", ["Quick Look Up", "Build a Plate", "What Can I Make?", "Learning", "My Carb Cruncher", "My Food Diary"].includes(title));
 
     const existing =
         document.querySelector(".functional-screen");
@@ -7016,7 +7016,25 @@ function clearFoodDiary() {
         JSON.stringify(foodDiaryEntries)
     );
 
-    openMyCruncher();
+    openFoodDiary();
+}
+
+function openFoodDiary() {
+    if (!appPreferences.diaryEnabled) {
+        openSettings();
+        return;
+    }
+
+    showScreen("My Food Diary", `
+        <div style="background:#FFFDF7;border:2px solid #D9E1D1;border-radius:24px;padding:20px;margin-bottom:15px;">
+            <p style="color:#596454;font-size:14px;line-height:1.5;margin:0 0 10px;">Saved on this device. Carb amounts are estimates. Entries include foods and portions only; this app does not calculate other nutrition facts.</p>
+            ${foodDiaryEntries.length ? [...foodDiaryEntries].reverse().map(entry=>`<div style="padding:12px 0;border-bottom:1px solid #D9E1D1;"><strong style="color:#294A1D;">${escapeHTML(entry.mealType)} · ${escapeHTML(new Date(entry.date).toLocaleString())}</strong><div style="color:#596454;font-size:14px;line-height:1.5;margin-top:5px;">${entry.items.map(item=>`${escapeHTML(item.portion)} ${escapeHTML(item.food)} (${formatCarbs(item.carbs)}g)`).join(" · ")}</div><strong style="display:block;color:#3F6F2A;margin-top:5px;">Meal estimate: ${formatCarbs(entry.totalCarbs)}g carbs</strong></div>`).join("") : `<p style="color:#687064;">No diary entries yet. Add a meal from Build a Meal.</p>`}
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;">
+                <button type="button" onclick="exportFoodDiary()" ${foodDiaryEntries.length ? "" : "disabled"} style="border:0;background:#3F6F2A;color:white;border-radius:9px;padding:9px 11px;font-weight:800;">Export diary as CSV</button>
+                <button type="button" onclick="clearFoodDiary()" ${foodDiaryEntries.length ? "" : "disabled"} style="border:0;background:#F2E8E0;color:#7A4637;border-radius:9px;padding:9px 11px;font-weight:800;">Clear diary</button>
+            </div>
+        </div>
+    `);
 }
 
 /* =========================================================
@@ -9566,7 +9584,8 @@ function openSettings() {
         <div style="background:#FFFDF7;border:2px solid #D9E1D1;border-radius:25px;padding:20px;margin-bottom:16px;">
             <h2 style="color:#294A1D;font-size:23px;margin:0 0 8px;">Privacy and food diary</h2>
             <label style="display:flex;align-items:flex-start;gap:11px;color:#263025;font-size:16px;line-height:1.5;margin-top:12px;"><input id="diaryPreference" type="checkbox" ${appPreferences.diaryEnabled?'checked':''} onchange="saveAppPreferences()" style="width:21px;height:21px;flex:0 0 auto;margin-top:2px;">Keep a food diary on this device. I can add meals, review carb estimates, and export a report for my health care professional.</label>
-            <p style="color:#596454;font-size:14px;line-height:1.55;margin:8px 0 12px;">The diary is off until you turn it on. It records foods, portions, date and time, and estimated carbs. It does not include calories, protein, or other nutrients this app does not calculate.</p>
+            <p style="color:#596454;font-size:14px;line-height:1.55;margin:8px 0 12px;">${appPreferences.diaryEnabled ? "Your diary records foods, portions, date and time, and estimated carbs on this device. It does not include calories, protein, or other nutrients this app does not calculate." : "The diary is off until you turn it on. It records foods, portions, date and time, and estimated carbs. It does not include calories, protein, or other nutrients this app does not calculate."}</p>
+            ${appPreferences.diaryEnabled ? `<button type="button" onclick="openFoodDiary()" style="border:0;background:#3F6F2A;color:white;border-radius:10px;padding:10px 14px;font-weight:800;cursor:pointer;">Open My Food Diary</button>` : ""}
             <label style="display:flex;align-items:flex-start;gap:11px;color:#263025;font-size:16px;line-height:1.5;margin-top:12px;"><input id="dataSharingPreference" type="checkbox" ${appPreferences.dataSharingConsent?'checked':''} onchange="saveAppPreferences()" style="width:21px;height:21px;flex:0 0 auto;margin-top:2px;">I would like to opt in to anonymous app-use data sharing if it becomes available.</label>
             <p style="color:#596454;font-size:14px;line-height:1.55;margin-top:8px;">Your food diary stays on this device. Recipes and preferences stay here unless you sign in and choose to save them to your account. If you choose to send feedback, the message goes through FormSubmit to the Carb Cruncher inbox; see <a href="https://formsubmit.co/privacy.pdf" target="_blank" rel="noopener" style="color:#294A1D;font-weight:800;">FormSubmit’s privacy policy</a>. Do not send medical or other private details. The separate data-sharing choice below does not transmit data in this app.</p>
         </div>

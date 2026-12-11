@@ -3808,328 +3808,87 @@ function renderFoodResults(query) {
 ========================================================= */
 
 function createLookupCard(food) {
+    const servings = getFoodServings(food);
+    if (!servings.length) return "";
 
-    const servings =
-        getFoodServings(food);
-
-
-    /*
-       Make sure every food has a valid serving.
-    */
-
-    if (!servings.length) {
-        return "";
-    }
-
-
-    const quantity =
-        Number(
-            lookupQuantities[food.name] || 1
-        );
-
-
-    const servingKey =
-        `${food.name}_serving`;
-
-
-    const savedServingIndex =
-        lookupQuantities[servingKey];
-
-
-    const servingIndex =
-        Number.isInteger(
-            Number(savedServingIndex)
-        )
-        ? Number(savedServingIndex)
+    const quantity = Number(lookupQuantities[food.name] ?? 1);
+    const servingKey = `${food.name}_serving`;
+    const savedServingIndex = Number(lookupQuantities[servingKey] ?? 0);
+    const servingIndex = Number.isInteger(savedServingIndex) && savedServingIndex >= 0 && savedServingIndex < servings.length
+        ? savedServingIndex
         : 0;
-
-
-    const serving =
-        servings[servingIndex] ||
-        servings[0];
-
-    const quantityServingLabel = formatServingQuantityLabel(serving.label || food.serving || "1 serving", quantity);
-
-
-    const carbsPerServing =
-        Number(serving.carbs) || 0;
-
-
-    const total =
-        carbsPerServing * quantity;
-
-
-    const safeName =
-        food.name.replace(
-            /[^a-zA-Z0-9]/g,
-            "-"
-        );
-
+    const serving = servings[servingIndex] || servings[0];
+    const carbsPerServing = Number(serving.carbs) || 0;
+    const caloriesPerServing = serving.calories != null && Number.isFinite(Number(serving.calories))
+        ? Number(serving.calories)
+        : (serving.label === food.serving && food.calories != null && Number.isFinite(Number(food.calories))
+            ? Number(food.calories)
+            : null);
+    const totalCarbs = carbsPerServing * quantity;
+    const totalCalories = caloriesPerServing == null ? null : Math.round(caloriesPerServing * quantity);
+    const safeName = food.name.replace(/[^a-zA-Z0-9]/g, "-");
+    const amountOptions = [...new Set([0.25, 0.5, 1, 1.5, 2, 3, quantity])].sort((a, b) => a - b);
+    const amountLabels = { 0.25: "¼", 0.5: "½", 1: "1", 1.5: "1½", 2: "2", 3: "3" };
+    const quantityServingLabel = quantity === 1
+        ? serving.label
+        : `${amountLabels[quantity] || quantity} × ${serving.label}`;
 
     return `
-
-        <div style="
-            background: #FFFDF7;
-            border: 2px solid #D9E1D1;
-            border-radius: 26px;
-            padding: 18px;
-            margin-bottom: 14px;
-        ">
-
-
-            <!-- FOOD HEADER -->
-
-            <div style="
-                display: flex;
-                justify-content: space-between;
-                align-items: flex-start;
-                gap: 12px;
-            ">
-
-
+        <div style="background:#FFFDF7;border:2px solid #D9E1D1;border-radius:26px;padding:18px;margin-bottom:14px;">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;">
                 <div>
-
-                    <div style="
-                        font-size: 21px;
-                        font-weight: 800;
-                        color: #294A1D;
-                    ">
-                        ${escapeHTML(food.name)}
-                    </div>
-
-
-                    <div style="
-                        display: inline-flex;
-                        align-items: center;
-                        margin-top: 9px;
-                        padding: 7px 12px;
-                        border-radius: 12px;
-                        background: #294A1D;
-                        color: #FFFFFF;
-                        font-size: 17px;
-                        font-weight: 900;
-                        line-height: 1.2;
-                    ">
-                    ${escapeHTML(quantityServingLabel)}
+                    <div style="font-size:21px;font-weight:800;color:#294A1D;">${escapeHTML(food.name)}</div>
+                    <div style="display:inline-flex;align-items:center;margin-top:9px;padding:7px 12px;border-radius:12px;background:#294A1D;color:#FFFFFF;font-size:16px;font-weight:900;line-height:1.2;">
+                        ${escapeHTML(quantityServingLabel)}
                     </div>
                     ${food.branded ? `<div style="color:#687064;font-size:13px;margin-top:4px;">${escapeHTML(food.brand || "Branded food")}</div>${brandedFoodReviewHTML(food)}` : ""}
-
                 </div>
-
-
-                <div style="
-                    background: #E4EBDD;
-                    color: #294A1D;
-                    border-radius: 18px;
-                    padding: 9px 12px;
-                    font-weight: 800;
-                    white-space: nowrap;
-                ">
-                    ${formatCarbs(
-                        carbsPerServing
-                    )}g
+                <div style="text-align:right;flex-shrink:0;">
+                    <div style="background:#E4EBDD;color:#294A1D;border-radius:16px;padding:9px 12px;font-weight:800;white-space:nowrap;">
+                        ${formatCarbs(carbsPerServing)}g carbs
+                    </div>
+                    <div style="color:#687064;font-size:13px;margin-top:6px;white-space:nowrap;">
+                        ${caloriesPerServing == null ? "Calories unavailable" : Math.round(caloriesPerServing) + " cal"}
+                    </div>
                 </div>
-
             </div>
 
             ${zeroCarbNote(carbsPerServing)}
 
-
-            <!-- SERVING -->
-
-            <div style="
-                margin-top: 16px;
-                padding-top: 14px;
-                border-top: 1px solid #D9E1D1;
-            ">
-
-
-                <div style="
-                    color: #687064;
-                    font-size: 13px;
-                    margin-bottom: 8px;
-                ">
-                    Choose a serving
-                </div>
-
-
-                <select
-                    aria-label="Serving size"
-                    onchange="
-                        changeLookupServing(
-                            '${escapeQuotes(food.name)}',
-                            this.value
-                        )
-                    "
-                    style="
-                        width: 100%;
-                        padding: 12px;
-                        border: 2px solid #B8C9A5;
-                        border-radius: 16px;
-                        background: white;
-                        color: #294A1D;
-                        font-family: Nunito, sans-serif;
-                        font-weight: 800;
-                        font-size: 15px;
-                    "
-                >
-
-                    ${servings
-                        .map(
-                            (item, index) => `
-
-                                <option
-                                    value="${index}"
-                                    ${
-                                        index ===
-                                        servingIndex
-                                            ? "selected"
-                                            : ""
-                                    }
-                                >
-                                    ${escapeHTML(
-                                        item.label
-                                    )}
-                                    —
-                                    ${formatCarbs(
-                                        Number(
-                                            item.carbs
-                                        ) || 0
-                                    )}g carbs
+            <div style="margin-top:16px;padding-top:14px;border-top:1px solid #D9E1D1;">
+                <div style="display:flex;gap:12px;flex-wrap:wrap;">
+                    <label style="display:block;flex:1;min-width:110px;color:#687064;font-size:13px;font-weight:700;">
+                        Amount
+                        <select aria-label="Amount" onchange="changeLookupAmount('${escapeQuotes(food.name)}', this.value)" style="display:block;width:100%;margin-top:7px;padding:12px;border:2px solid #B8C9A5;border-radius:16px;background:white;color:#294A1D;font-family:Nunito,sans-serif;font-weight:800;font-size:15px;">
+                            ${amountOptions.map(amount => `<option value="${amount}" ${amount === quantity ? "selected" : ""}>${amountLabels[amount] || amount}</option>`).join("")}
+                        </select>
+                    </label>
+                    <label style="display:block;flex:2;min-width:170px;color:#687064;font-size:13px;font-weight:700;">
+                        Measurement
+                        <select aria-label="Measurement" onchange="changeLookupServing('${escapeQuotes(food.name)}', this.value)" style="display:block;width:100%;margin-top:7px;padding:12px;border:2px solid #B8C9A5;border-radius:16px;background:white;color:#294A1D;font-family:Nunito,sans-serif;font-weight:800;font-size:15px;">
+                            ${servings.map((item, index) => `
+                                <option value="${index}" ${index === servingIndex ? "selected" : ""}>
+                                    ${escapeHTML(item.label)} — ${formatCarbs(Number(item.carbs) || 0)}g carbs${item.calories == null ? "" : " · " + Math.round(Number(item.calories)) + " cal"}
                                 </option>
-
-                            `
-                        )
-                        .join("")}
-
-                </select>
-
-                ${String(serving.label).includes("(estimate)") ? `
-                    <div style="color:#687064;font-size:12px;margin-top:7px;">
-                        Approximate carbs for this weight.
+                            `).join("")}
+                        </select>
+                    </label>
+                </div>
+                ${String(serving.label).includes("(estimate)") ? `<div style="color:#687064;font-size:12px;margin-top:7px;">Approximate carbohydrate estimate for this weight. Calories are not estimated.</div>` : ""}
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:14px;padding:12px 14px;background:#E4EBDD;border-radius:16px;">
+                    <div>
+                        <div style="color:#294A1D;font-weight:800;">${formatCarbs(totalCarbs)}g carbs</div>
+                        <div style="color:#687064;font-size:13px;margin-top:3px;">${totalCalories == null ? "Calories unavailable for this serving" : totalCalories + " cal"}</div>
                     </div>
-                ` : ""}
-
-                <!-- QUANTITY -->
-
-                <div style="
-                    margin-top: 14px;
-                    color: #687064;
-                    font-size: 13px;
-                    margin-bottom: 8px;
-                ">
-                    Quantity
+                    <div style="color:#687064;font-size:12px;text-align:right;">Selected amount</div>
                 </div>
-
-
-                <div style="
-                    display: flex;
-                    align-items: center;
-                    gap: 12px;
-                ">
-
-
-                    <button
-                        type="button"
-                        onclick="
-                            changeLookupQuantity(
-                                '${escapeQuotes(food.name)}',
-                                -1
-                            )
-                        "
-                        style="
-                            width: 42px;
-                            height: 42px;
-                            border: none;
-                            border-radius: 50%;
-                            background: #B8C9A5;
-                            color: #294A1D;
-                            font-size: 22px;
-                            font-weight: 800;
-                            cursor: pointer;
-                        "
-                    >
-                        −
-                    </button>
-
-
-                    <strong style="
-                        min-width: 30px;
-                        text-align: center;
-                        font-size: 18px;
-                    ">
-                        ${quantity}
-                    </strong>
-
-
-                    <button
-                        type="button"
-                        onclick="
-                            changeLookupQuantity(
-                                '${escapeQuotes(food.name)}',
-                                1
-                            )
-                        "
-                        style="
-                            width: 42px;
-                            height: 42px;
-                            border: none;
-                            border-radius: 50%;
-                            background: #B8C9A5;
-                            color: #294A1D;
-                            font-size: 22px;
-                            font-weight: 800;
-                            cursor: pointer;
-                        "
-                    >
-                        +
-                    </button>
-
-
-                    <span style="
-                        margin-left: auto;
-                        color: #3F6F2A;
-                        font-weight: 800;
-                        font-size: 17px;
-                    ">
-                        ${formatCarbs(total)}g
-                    </span>
-
-                </div>
-
             </div>
 
-
-            <!-- ADD TO PLATE -->
-
-            <button
-                type="button"
-                onclick="
-                    addLookupFoodToMeal(
-                        '${escapeQuotes(food.name)}'
-                    )
-                "
-                style="
-                    width: 100%;
-                    margin-top: 16px;
-                    border: none;
-                    background: #294A1D;
-                    color: #FFFDF7;
-                    border-radius: 22px;
-                    padding: 14px;
-                    font-weight: 800;
-                    cursor: pointer;
-                    font-size: 16px;
-                "
-            >
+            <button type="button" onclick="addLookupFoodToMeal('${escapeQuotes(food.name)}')" style="width:100%;margin-top:16px;border:none;background:#294A1D;color:#FFFDF7;border-radius:22px;padding:14px;font-weight:800;cursor:pointer;font-size:16px;">
                 + Add to Plate
             </button>
-
-
         </div>
-
     `;
-
 }
 
 function formatServingQuantityLabel(label, quantity) {
@@ -4167,6 +3926,17 @@ function pluralizeServingNoun(noun) {
     if (/[^aeiou]y$/i.test(noun)) return `${noun.slice(0, -1)}ies`;
     if (/(s|x|z|ch|sh)$/i.test(noun)) return `${noun}es`;
     return `${noun}s`;
+}
+
+
+function changeLookupAmount(foodName, amount) {
+    const parsedAmount = Number(amount);
+    if (!Number.isFinite(parsedAmount) || parsedAmount <= 0) return;
+
+    lookupQuantities[foodName] = parsedAmount;
+
+    const search = document.getElementById("foodSearch");
+    renderFoodResults(search ? search.value : "");
 }
 
 
@@ -4296,11 +4066,18 @@ function addLookupFoodToMeal(
        This fixes the different serving options
        such as half cup vs whole cup.
     */
+const selectedCalories = serving.calories != null && Number.isFinite(Number(serving.calories))
+    ? Number(serving.calories)
+    : (serving.label === food.serving && food.calories != null && Number.isFinite(Number(food.calories))
+        ? Number(food.calories)
+        : null);
+
 addFoodToMeal(
     food.name,
     serving.label || food.serving || "1 serving",
-    null,
-    quantity
+    Number(serving.carbs),
+    quantity,
+    selectedCalories
 );
 }
 /* =========================================================
@@ -5859,7 +5636,7 @@ window.addSavedRecipeToMeal = function(recipeId) {
 
     renderFoodResultsForMeal("");
 };
-function addFoodToMeal(name, servingLabel = null, carbsPerServing = null, quantity = 1) {
+function addFoodToMeal(name, servingLabel = null, carbsPerServing = null, quantity = 1, caloriesPerServing = undefined) {
 
     const food =
         foods.find(
@@ -5872,21 +5649,23 @@ function addFoodToMeal(name, servingLabel = null, carbsPerServing = null, quanti
 
     const servings = getUniqueMealServings(food);
 
-    const serving =
-    servings.find(item => item.originalLabel === servingLabel) ||
-    servings.find(item => item.label === servingLabel) ||
-    servings[0];
+    const matchedServing =
+        servings.find(item => item.originalLabel === servingLabel) ||
+        servings.find(item => item.label === servingLabel);
+    const serving = matchedServing || servings[0];
 
 
     meal.push({
 
         name: food.name,
 
-        servingLabel: serving.originalLabel,
+        servingLabel: matchedServing ? serving.originalLabel : (servingLabel || serving.originalLabel),
 
      carbsPerServing: carbsPerServing === null ? Number(serving.carbs) : Number(carbsPerServing),
 
-        caloriesPerServing: serving.calories == null ? null : Number(serving.calories),
+        caloriesPerServing: caloriesPerServing === undefined
+            ? (serving.calories == null ? null : Number(serving.calories))
+            : (caloriesPerServing == null ? null : Number(caloriesPerServing)),
 
         isDrink: food.category === "Drinks",
 

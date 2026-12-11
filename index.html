@@ -1402,6 +1402,38 @@
 
     </a>
 
+    <a
+        id="foodDiaryHomeOption"
+        href="#"
+        class="card card-idea"
+        style="display:none;"
+        onclick="openFoodDiary(); return false;"
+    >
+
+        <div class="card-text">
+
+            <span class="card-title">
+                My Food Diary
+            </span>
+
+            <span class="card-description">
+                Review saved meals and export your diary.
+            </span>
+
+        </div>
+
+        <div class="idea-area">
+
+            <img
+                src="./Nutrition%20label%20icon%20transparent.png"
+                alt="My Food Diary"
+                class="idea-image"
+            >
+
+        </div>
+
+    </a>
+
 </section>
 
 <div class="site-footer" style="padding:18px 12px 8px;text-align:center;">
@@ -2231,6 +2263,11 @@ let openSavedIdeaCardId = null;
 let appPreferences = JSON.parse(localStorage.getItem("carbCruncherPreferences")) || {name:"",recipeSaving:"ask",measurementStyle:"home",theme:"warm",fontSize:"normal",fontFamily:"nunito",excludedFoods:[],diaryEnabled:false,dataSharingConsent:false};
 appPreferences.fontFamily = appPreferences.fontFamily || "nunito";
 appPreferences.excludedFoods = Array.isArray(appPreferences.excludedFoods) ? appPreferences.excludedFoods : [...(appPreferences.avoidFish ? ["Fish"] : []), ...(appPreferences.avoidMushrooms ? ["Mushrooms"] : [])];
+function updateFoodDiaryHomeOption() {
+    const option = document.getElementById("foodDiaryHomeOption");
+    if (option) option.style.display = appPreferences.diaryEnabled ? "" : "none";
+}
+updateFoodDiaryHomeOption();
 const excludedFoodOptions = ["Peanuts","Tree nuts","Gluten / wheat","Eggs","Milk / dairy","Soy","Fish","Shellfish","Mushrooms","Corn","Sesame"];
 const excludedFoodTerms = {"Peanuts":["peanut"],"Tree nuts":["almond","cashew","walnut","pecan","pistachio","hazelnut","macadamia","tree nut"],"Gluten / wheat":["wheat","flour tortilla","bread","pasta","barley","rye","gluten"],"Eggs":["egg"],"Milk / dairy":["milk","cheese","yogurt","cream","butter","dairy"],"Soy":["soy","tofu","edamame"],"Fish":["fish","salmon","tuna","cod","tilapia","trout"],"Shellfish":["shrimp","crab","lobster","clam","oyster","mussel","shellfish"],"Mushrooms":["mushroom"],"Corn":["corn"],"Sesame":["sesame","tahini"]};
 let foodDiaryEntries = JSON.parse(localStorage.getItem("carbCruncherDiary")) || [];
@@ -2357,7 +2394,7 @@ function showScreen(title, content) {
     app.classList.remove("home-layout");
     app.classList.add("screen-open");
     app.classList.toggle("settings-wide", title === "Settings");
-    app.classList.toggle("content-wide", ["Quick Look Up", "Build a Plate", "What Can I Make?", "Learning", "My Carb Cruncher"].includes(title));
+    app.classList.toggle("content-wide", ["Quick Look Up", "Build a Plate", "What Can I Make?", "Learning", "My Carb Cruncher", "My Food Diary"].includes(title));
 
     const existing =
         document.querySelector(".functional-screen");
@@ -6122,6 +6159,7 @@ function isDrinkMealItem(item) {
 
 function renderMeal() {
     currentMealRecipeFeedback = "";
+    const selectedDiaryMealType = document.getElementById("diaryMealType")?.value || "Meal";
 
     const list =
         document.getElementById("mealList");
@@ -6503,16 +6541,24 @@ function renderMeal() {
         </div>
         ${hasFoods ? `<div id="mealAverageCard" class="carb-total-panel" style="background:#24364B;color:#FFFFFF;border-radius:26px;padding:20px;margin-top:12px;text-align:center;"><div style="font-family:Caveat,cursive;font-size:34px;">Average Carbs Per Plate</div><div id="mealCarbsPerServing" aria-live="polite" style="font-size:38px;font-weight:800;line-height:1.2;">${formatCarbs(plateCarbs / mealServingCount)}g</div><p style="color:#F2F4EC;font-size:14px;line-height:1.5;margin:8px 0 14px;">Average carbs from foods on each plate. Drinks are included in Total Carbs above, but not in this plate estimate.</p><div style="display:flex;justify-content:center;align-items:center;gap:10px;flex-wrap:wrap;"><label for="mealServingCount" style="font-weight:800;">Divide food by people / plates:</label><input id="mealServingCount" type="number" min="1" max="100" step="1" value="${mealServingCount}" oninput="updateMealServingCount(this.value)" style="width:105px;padding:10px;border:2px solid #D9E1D1;border-radius:9px;background:#FFFDF7;color:#294A1D;font:inherit;font-weight:800;"></div></div>` : ""}`;
 
+    const actions = document.getElementById("mealActions");
+    if (actions) {
+        actions.innerHTML = appPreferences.diaryEnabled && meal.length ? `
+            <div id="diaryMealCard" style="background:#FFFDF7;border:2px solid #D9E1D1;border-radius:20px;padding:16px;margin:12px 0;">
+                <h3 style="color:#294A1D;margin:0 0 10px;">Save this meal to My Food Diary</h3>
+                <label for="diaryMealType" style="display:block;color:#294A1D;font-weight:800;margin-bottom:6px;">Meal type</label>
+                <select id="diaryMealType" style="width:100%;padding:10px;border:1px solid #C8D3C0;border-radius:10px;background:white;font:inherit;">
+                    ${["Meal","Breakfast","Lunch","Dinner","Snack"].map(type=>`<option value="${type}" ${type===selectedDiaryMealType?"selected":""}>${type}</option>`).join("")}
+                </select>
+                <button type="button" onclick="recordMealToDiary()" style="width:100%;margin-top:10px;padding:12px;border:0;border-radius:12px;background:#3F6F2A;color:white;font:inherit;font-weight:800;cursor:pointer;">Save to Diary</button>
+                <p id="diarySaveStatus" role="status" aria-live="polite" style="color:#596454;font-size:12px;margin:8px 0 0;"></p>
+            </div>` : "";
+    }
     const averageCard = document.getElementById("mealAverageCard");
     if (averageCard && hasFoods) {
         const drinksHeading = document.getElementById("mealDrinksHeading");
         list.insertBefore(averageCard, drinksHeading || null);
     }
-    const actions = document.getElementById("mealActions");
-if (actions) {
-    const diaryCard = document.getElementById("diaryMealCard");
-    if (diaryCard) actions.appendChild(diaryCard);
-}
 }
 function updateMealServingCount(value) {
 
@@ -6554,30 +6600,106 @@ function recordMealToDiary() {
             Number(item.quantity || 1)
     }));
 
-    const totalCarbs = entries.reduce(
-        (sum, item) => sum + item.carbs,
-        0
-    );
-
-    foodDiaryEntries.push({
-        id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-        date: new Date().toISOString(),
-        mealType,
-        items: entries,
-        totalCarbs
-    });
-
-    localStorage.setItem(
-        "carbCruncherDiary",
-        JSON.stringify(foodDiaryEntries)
-    );
+    if (!saveFoodDiaryEntry(mealType, entries)) return;
 
     const status = document.getElementById("diarySaveStatus");
 
     if (status) {
         status.textContent =
-            "Saved on this device. You can review or export it in My Carb Cruncher.";
+            "Saved on this device. You can review or export it in My Food Diary.";
     }
+}
+
+function saveFoodDiaryEntry(mealType, items) {
+    if (!appPreferences.diaryEnabled || !Array.isArray(items) || !items.length) return false;
+
+    foodDiaryEntries.push({
+        id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        date: new Date().toISOString(),
+        mealType: mealType || "Meal",
+        items,
+        totalCarbs: items.reduce((sum, item) => sum + (Number(item.carbs) || 0), 0)
+    });
+
+    localStorage.setItem("carbCruncherDiary", JSON.stringify(foodDiaryEntries));
+    return true;
+}
+
+function recordSavedRecipeToDiary(id, statusId) {
+    if (!appPreferences.diaryEnabled) return;
+    const recipe = savedRecipes.find(item => String(item.id) === String(id));
+    if (!recipe) return;
+
+    const draft = savedRecipeEditId === String(id) ? getSavedRecipeDraft(id) : null;
+    const ingredients = draft?.ingredients || recipe.ingredients || [];
+    const servings = Math.max(1, Number(draft?.servings ?? recipe.servings) || 1);
+    const carbs = mealIdeaNutrition({ingredients}) / servings;
+    const name = String(draft?.name || recipe.name || "Saved recipe");
+    const portion = draft?.portion || recipe.portion || "serving";
+    const category = draft?.category || recipe.category || "Meal";
+    if (!saveFoodDiaryEntry(category, [{
+        food: name,
+        portion: `1 ${recipePortionLabel(portion, 1)}`,
+        carbs
+    }])) return;
+
+    const status = document.getElementById(statusId);
+    if (status) status.textContent = "Saved to My Food Diary.";
+}
+
+function recordMealIdeaToDiary(index, statusId) {
+    if (!appPreferences.diaryEnabled || !mealIdeas[index]) return;
+
+    const idea = mealIdeas[index];
+    const ingredients = getMealIdeaIngredients(index);
+    const custom = mealIdeaCustomizations[mealIdeaCustomizationKey(idea, index)] || {};
+    const name = String(
+        document.getElementById(`idea-recipe-name-${index}`)?.value ||
+        ideaRecipeDrafts[index]?.name ||
+        custom.name ||
+        idea.name
+    );
+    const category = document.getElementById(`idea-recipe-category-${index}`)?.value ||
+        ideaRecipeDrafts[index]?.category ||
+        custom.category ||
+        idea.category ||
+        "Meal";
+    const servings = Math.max(1, Number(
+        document.getElementById(`idea-batch-servings-${index}`)?.value ||
+        ideaRecipeDrafts[index]?.servings ||
+        idea.servings
+    ) || 1);
+    const batchPortion = document.getElementById(`idea-batch-portion-${index}`)?.value ||
+        ideaRecipeDrafts[index]?.portion ||
+        "servings";
+    const portion = String(batchPortion).replace(/s$/i, "");
+    const carbs = mealIdeaNutrition({ingredients}) / servings;
+    if (!saveFoodDiaryEntry(category, [{
+        food: name,
+        portion: `1 ${portion}`,
+        carbs
+    }])) return;
+
+    const status = document.getElementById(statusId);
+    if (status) status.textContent = "Saved to My Food Diary.";
+}
+
+function openFoodDiary() {
+    if (!appPreferences.diaryEnabled) {
+        openSettings();
+        return;
+    }
+
+    showScreen("My Food Diary", `
+        <div style="background:#FFFDF7;border:2px solid #D9E1D1;border-radius:24px;padding:20px;margin-bottom:15px;">
+            <p style="color:#596454;font-size:14px;line-height:1.5;margin:0 0 10px;">Saved on this device. Carb amounts are estimates. Entries include foods and portions only; this app does not calculate other nutrition facts.</p>
+            ${foodDiaryEntries.length ? [...foodDiaryEntries].reverse().map(entry=>`<div style="padding:12px 0;border-bottom:1px solid #D9E1D1;"><strong style="color:#294A1D;">${escapeHTML(entry.mealType)} · ${escapeHTML(new Date(entry.date).toLocaleString())}</strong><div style="color:#596454;font-size:14px;line-height:1.5;margin-top:5px;">${entry.items.map(item=>`${escapeHTML(item.portion)} ${escapeHTML(item.food)} (${formatCarbs(item.carbs)}g)`).join(" · ")}</div><strong style="display:block;color:#3F6F2A;margin-top:5px;">Meal estimate: ${formatCarbs(entry.totalCarbs)}g carbs</strong></div>`).join("") : `<p style="color:#687064;">No diary entries yet. Add a meal from Build a Meal.</p>`}
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;">
+                <button onclick="exportFoodDiary()" ${foodDiaryEntries.length?'':'disabled'} style="border:0;background:#3F6F2A;color:white;border-radius:9px;padding:9px 11px;font-weight:800;">Export diary as CSV</button>
+                <button onclick="clearFoodDiary()" ${foodDiaryEntries.length?'':'disabled'} style="border:0;background:#F2E8E0;color:#7A4637;border-radius:9px;padding:9px 11px;font-weight:800;">Clear diary</button>
+            </div>
+        </div>
+    `);
 }
 
 function exportFoodDiary() {
@@ -6630,7 +6752,7 @@ function clearFoodDiary() {
         JSON.stringify(foodDiaryEntries)
     );
 
-    openMyCruncher();
+    openFoodDiary();
 }
 
 /* =========================================================
@@ -8210,6 +8332,7 @@ ${ideaExpanded ? `
             <button type="button" onclick="event.stopPropagation();saveMealIdeaRecipe(${idea.index})" style="border:0;background:#E4EBDD;color:#294A1D;border-radius:9px;padding:8px 11px;font-size:12px;font-weight:800;cursor:pointer;">
                 Save to My Recipes
             </button>
+            ${appPreferences.diaryEnabled ? `<button type="button" onclick="event.stopPropagation();recordMealIdeaToDiary(${idea.index},'idea-diary-status-${idea.index}')" style="border:0;background:#E4EBDD;color:#294A1D;border-radius:9px;padding:8px 11px;font-size:12px;font-weight:800;cursor:pointer;">Save to Diary</button><span id="idea-diary-status-${idea.index}" role="status" aria-live="polite" style="color:#596454;font-size:12px;"></span>` : ""}
         </div>
     </div>
 ` : ""}
@@ -8261,6 +8384,7 @@ function renderSavedRecipeIdeaCards(categoryFilter = "All") {
             const target = getMealIdeaTarget({
                 category: recipe.category || targetIdea?.category || "Dinner"
             });
+            const diaryStatusId = `idea-recipe-diary-status-${encodeURIComponent(id).replaceAll("'", "%27")}`;
 
             const cardOpen = openSavedIdeaCardId === id;
             const savedRecipeDetails = cardOpen
@@ -8280,6 +8404,7 @@ function renderSavedRecipeIdeaCards(categoryFilter = "All") {
             const actions = cardOpen
                 ? `<div class="idea-card-actions" onclick="event.stopPropagation();">
                     <button type="button" onclick="toggleSavedRecipeEditor('${escapeQuotes(id)}')" style="border:0;background:#3F6F2A;color:white;border-radius:9px;padding:8px 11px;font-size:12px;font-weight:800;cursor:pointer;">Adjust recipe</button>
+                    ${appPreferences.diaryEnabled ? `<button type="button" onclick="recordSavedRecipeToDiary('${escapeQuotes(id)}','${diaryStatusId}')" style="border:0;background:#E4EBDD;color:#294A1D;border-radius:9px;padding:8px 11px;font-size:12px;font-weight:800;cursor:pointer;">Save to Diary</button><span id="${diaryStatusId}" role="status" aria-live="polite" style="color:#596454;font-size:12px;"></span>` : ""}
                     <label style="position:relative;display:inline-flex;align-items:center;border:1px solid #C8D3C0;background:#FFFDF7;color:#294A1D;border-radius:9px;padding:7px 10px;font-size:12px;font-weight:800;cursor:pointer;">
                         📷 ${recipe.photoData ? "Change photo" : "Add photo"}
                         <input type="file" accept="image/*" aria-label="Add or change picture for ${escapeHTML(recipe.name)}" onchange="saveSavedRecipePicture('${escapeQuotes(id)}',this.files?.[0])" style="position:absolute;width:1px;height:1px;opacity:0;">
@@ -8494,7 +8619,7 @@ function openMyCruncher() {
 
         `
 
-            <p style="color:#687064;margin-bottom:16px;font-weight:700;">${appPreferences.name ? `Hi, ${escapeHTML(appPreferences.name)}. ` : ""}Your saved recipes and food diary are here. Use what you learn in the kitchen, with or without the app.</p>
+            <p style="color:#687064;margin-bottom:16px;font-weight:700;">${appPreferences.name ? `Hi, ${escapeHTML(appPreferences.name)}. ` : ""}Your saved recipes and favorite foods are here. Use what you learn in the kitchen, with or without the app.</p>
 
             <div style="background:#FFFDF7;border:2px solid #D9E1D1;border-radius:24px;padding:20px;margin-bottom:15px;">
                 <h3 style="color:#294A1D;margin:0 0 10px;">My Recipes</h3>
@@ -8550,6 +8675,10 @@ function openMyCruncher() {
                     const calorieInfo = mealIdeaCalories({ingredients});
                     const plateTotal = draft ? savedRecipeDraftPlateCarbs(id) : (recipe.plateCarbs === undefined ? mealIdeaPlateNutrition({ingredients}) : Number(recipe.plateCarbs) || 0);
                     const portionOptions = ["plate","bowl","serving"].map(option=>`<option value="${option}" ${(String(portion).toLowerCase()==="bowl/plate"?"plate":String(portion).toLowerCase())===option?'selected':''}>${option}</option>`).join("");
+                    const diaryStatusId = `my-recipe-diary-status-${encodeURIComponent(id).replaceAll("'", "%27")}`;
+                    const diaryAction = appPreferences.diaryEnabled
+                        ? `<button type="button" onclick="recordSavedRecipeToDiary('${escapeQuotes(id)}','${diaryStatusId}')" style="border:0;background:#E4EBDD;color:#294A1D;border-radius:9px;padding:8px 11px;font-size:12px;font-weight:800;cursor:pointer;">Save to Diary</button><span id="${diaryStatusId}" role="status" aria-live="polite" style="color:#596454;font-size:12px;"></span>`
+                        : "";
                     const editor = draft ? `<div class="my-recipe-editor" onclick="event.stopPropagation()" style="margin-top:14px;padding-top:14px;border-top:1px solid #D9E1D1;">
                         <h4 style="margin:0 0 6px;color:#294A1D;">Customize recipe</h4><p style="margin:0 0 10px;color:#687064;font-size:12px;line-height:1.45;">Choose a serving size, then set how many you eat (for example, 3 crackers). Carb and calorie totals update for the batch and each plate.</p>
                        <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(110px,0.7fr);gap:10px;margin-bottom:10px;">
@@ -8781,15 +8910,13 @@ function openMyCruncher() {
                         <button type="button" class="my-recipe-remove" aria-label="Remove recipe" onclick="event.stopPropagation();deleteSavedRecipe('${escapeQuotes(id)}')">×<span class="remove-tooltip" role="tooltip">Remove</span></button>
                         <div class="idea-photo">${recipe.photoData?`<img src="${escapeHTML(recipe.photoData)}" alt="Saved photo for ${escapeHTML(recipe.name)}" loading="lazy">`:`<div role="img" aria-label="No recipe photo" style="height:100%;display:flex;align-items:center;justify-content:center;color:#687064;font-size:14px;font-weight:800;">Add your own meal photo</div>`}</div>
                         <div class="idea-card-summary"><div style="color:#718064;font-size:11px;font-weight:800;margin-bottom:3px;">${escapeHTML(category)}</div><h3>${escapeHTML(recipe.name)}</h3><strong>About ${formatCarbs(plateTotal/servings)}g carbs per ${escapeHTML(servings===1?portion:portion.replace(/s$/i,""))}</strong><div style="margin-top:6px;color:#687064;font-size:12px;line-height:1.4;">Batch: ${servings} ${escapeHTML(recipePortionLabel(portion,servings))} · ${formatCarbs(total)}g carbs</div><div style="margin-top:5px;color:#3F6F2A;font-size:12px;font-weight:800;">${calorieInfo.complete ? Math.round(calorieInfo.total) + " cal batch · " + Math.round(calorieInfo.total/servings) + " cal per serving" : "Calories incomplete · recorded subtotal " + Math.round(calorieInfo.subtotal) + " cal"}</div></div>
-                      <div class="idea-card-actions" onclick="event.stopPropagation();"><button type="button" onclick="toggleSavedRecipeEditor('${escapeQuotes(id)}')" style="border:0;background:#3F6F2A;color:white;border-radius:9px;padding:8px 11px;font-size:12px;font-weight:800;cursor:pointer;">${draft?"Close editor":"Customize"}</button><label style="position:relative;display:inline-flex;align-items:center;border:1px solid #C8D3C0;background:#FFFDF7;color:#294A1D;border-radius:9px;padding:7px 10px;font-size:12px;font-weight:800;cursor:pointer;">📷 ${recipe.photoData ? "Change photo" : "Add photo"}<input type="file" accept="image/*" aria-label="Add or change picture for ${escapeHTML(recipe.name)}" onchange="saveSavedRecipePicture('${escapeQuotes(id)}',this.files?.[0])" style="position:absolute;width:1px;height:1px;opacity:0;"></label></div>
+                      <div class="idea-card-actions" onclick="event.stopPropagation();"><button type="button" onclick="toggleSavedRecipeEditor('${escapeQuotes(id)}')" style="border:0;background:#3F6F2A;color:white;border-radius:9px;padding:8px 11px;font-size:12px;font-weight:800;cursor:pointer;">${draft?"Close editor":"Customize"}</button>${diaryAction}<label style="position:relative;display:inline-flex;align-items:center;border:1px solid #C8D3C0;background:#FFFDF7;color:#294A1D;border-radius:9px;padding:7px 10px;font-size:12px;font-weight:800;cursor:pointer;">📷 ${recipe.photoData ? "Change photo" : "Add photo"}<input type="file" accept="image/*" aria-label="Add or change picture for ${escapeHTML(recipe.name)}" onchange="saveSavedRecipePicture('${escapeQuotes(id)}',this.files?.[0])" style="position:absolute;width:1px;height:1px;opacity:0;"></label></div>
                         ${editor}
                     </article>`;
                 }).join("") : `<p style="grid-column:1/-1;color:#687064;">Saved meals will show here with batch totals and estimated carbs per bowl or plate.</p>`}
                 </div>
             </div>
 
-
-            ${appPreferences.diaryEnabled ? `<div style="background:#FFFDF7;border:2px solid #D9E1D1;border-radius:24px;padding:20px;margin-bottom:15px;"><h3 style="color:#294A1D;margin:0 0 8px;">My Food Diary</h3><p style="color:#596454;font-size:14px;line-height:1.5;margin:0 0 10px;">Saved on this device. Carb amounts are estimates. Entries include foods and portions only; this app does not calculate other nutrition facts.</p>${foodDiaryEntries.length ? [...foodDiaryEntries].reverse().map(entry=>`<div style="padding:12px 0;border-bottom:1px solid #D9E1D1;"><strong style="color:#294A1D;">${escapeHTML(entry.mealType)} · ${escapeHTML(new Date(entry.date).toLocaleString())}</strong><div style="color:#596454;font-size:14px;line-height:1.5;margin-top:5px;">${entry.items.map(item=>`${escapeHTML(item.portion)} ${escapeHTML(item.food)} (${formatCarbs(item.carbs)}g)`).join(" · ")}</div><strong style="display:block;color:#3F6F2A;margin-top:5px;">Meal estimate: ${formatCarbs(entry.totalCarbs)}g carbs</strong></div>`).join("") : `<p style="color:#687064;">No diary entries yet. Add a meal from Build a Meal.</p>`}<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;"><button onclick="exportFoodDiary()" ${foodDiaryEntries.length?'':'disabled'} style="border:0;background:#3F6F2A;color:white;border-radius:9px;padding:9px 11px;font-weight:800;">Export diary as CSV</button><button onclick="clearFoodDiary()" ${foodDiaryEntries.length?'':'disabled'} style="border:0;background:#F2E8E0;color:#7A4637;border-radius:9px;padding:9px 11px;font-weight:800;">Clear diary</button></div></div>` : ""}
 
             <div style="
                 background: #FFFDF7;
@@ -9094,6 +9221,7 @@ function applyAppPreferences() {
     document.body.classList.toggle("font-extra-large", appPreferences.fontSize === "extra-large");
     document.body.classList.toggle("font-arial", appPreferences.fontFamily === "arial");
     document.body.classList.toggle("font-verdana", appPreferences.fontFamily === "verdana");
+    updateFoodDiaryHomeOption();
 }
 function saveAppPreferences() {
     appPreferences = {

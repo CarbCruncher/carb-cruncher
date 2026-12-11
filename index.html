@@ -3626,10 +3626,11 @@ function getUniqueMealServings(food) {
     if (tbsp) {
         const carbsPerTbsp = Number(tbsp.carbs) /
             (Number(tbsp.amount) || 1);
+        const caloriesPerTbsp = tbsp.calories == null ? null : Number(tbsp.calories) / (Number(tbsp.amount) || 1);
 
-        addChoice("tbsp", carbsPerTbsp, tbsp.label);
+        addChoice("tbsp", carbsPerTbsp, tbsp.label, false, caloriesPerTbsp);
 
-        addChoice("cup", carbsPerTbsp * 16, "1 cup");
+        addChoice("cup", carbsPerTbsp * 16, "1 cup", false, caloriesPerTbsp == null ? null : caloriesPerTbsp * 16);
     }
 
     const tsp = servings.find(serving =>
@@ -3639,13 +3640,16 @@ function getUniqueMealServings(food) {
     if (tsp) {
         const carbsPerTsp = Number(tsp.carbs) /
             (Number(tsp.amount) || 1);
+        const caloriesPerTsp = tsp.calories == null ? null : Number(tsp.calories) / (Number(tsp.amount) || 1);
 
-       addChoice("tsp", carbsPerTsp, "1 teaspoon");
+       addChoice("tsp", carbsPerTsp, "1 teaspoon", false, caloriesPerTsp);
     } else if (tbsp) {
         addChoice(
             "tsp",
             Number(tbsp.carbs) / ((Number(tbsp.amount) || 1) * 3),
-            tbsp.label
+            tbsp.label,
+            false,
+            tbsp.calories == null ? null : Number(tbsp.calories) / ((Number(tbsp.amount) || 1) * 3)
         );
     }
 
@@ -3664,7 +3668,7 @@ function getUniqueMealServings(food) {
         );
 
         if (ounce) {
-            addChoice("oz", Number(ounce.carbs), ounce.label);
+            addChoice("oz", Number(ounce.carbs), ounce.label, false, ounce.calories);
         }
     }
 

@@ -5389,6 +5389,15 @@ if (food) {
                 ),
             0
         );
+    const caloriesComplete = cookAsYouGoIngredients.every(ingredient =>
+        ingredient.caloriesPerServing != null && Number.isFinite(Number(ingredient.caloriesPerServing))
+    );
+    const totalCalories = cookAsYouGoIngredients.reduce(
+        (total, ingredient) => total + (ingredient.caloriesPerServing == null
+            ? 0
+            : Number(ingredient.caloriesPerServing) * Number(ingredient.quantity || 1)),
+        0
+    );
 
     const recipeRecord = {
         id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,

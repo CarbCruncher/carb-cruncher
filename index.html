@@ -4922,6 +4922,9 @@ function addFoodToCook(name) {
         name: food.name,
         servingLabel: serving.label,
         carbsPerServing: Number(serving.carbs) || 0,
+        caloriesPerServing: serving.calories == null
+            ? (serving.label === food.serving && food.calories != null ? Number(food.calories) : null)
+            : Number(serving.calories),
         quantity: 1
     });
 
@@ -4962,6 +4965,11 @@ function addFoodToCook(name) {
 
         ingredient.carbsPerServing =
             Number(serving.carbs) || 0;
+
+        ingredient.caloriesPerServing =
+            serving.calories == null
+                ? (serving.label === food.serving && food.calories != null ? Number(food.calories) : null)
+                : Number(serving.calories);
 
         renderCookAsYouGoIngredients();
 
@@ -5061,6 +5069,9 @@ if (food) {
             const carbs =
                 Number(ingredient.carbsPerServing) *
                 Number(ingredient.quantity || 1);
+            const ingredientCalories = ingredient.caloriesPerServing == null
+                ? null
+                : Math.round(Number(ingredient.caloriesPerServing) * Number(ingredient.quantity || 1));
 
             return `
                <div style="
@@ -5140,7 +5151,7 @@ if (food) {
                                 : ""
                             }
                         >
-                            ${escapeHTML(serving.label)}
+                            ${escapeHTML(serving.label)}${serving.calories == null ? "" : " · " + Math.round(Number(serving.calories)) + " cal"}
                         </option>
                     `
                 ).join("")
@@ -5196,7 +5207,7 @@ if (food) {
     </div>
 
 
-<span style="font-weight:800; color:#3F6F2A; white-space:nowrap; padding-top:18px;">${carbs.toFixed(1)} g</span>
+<span style="font-weight:800; color:#3F6F2A; white-space:nowrap; padding-top:18px;">${carbs.toFixed(1)} g carbs<br><small style="font-weight:700;color:#687064;">${ingredientCalories == null ? "Calories unavailable" : ingredientCalories + " cal"}</small></span>
 
 
 </div>
@@ -5213,6 +5224,15 @@ if (food) {
                 Number(ingredient.carbsPerServing) *
                 Number(ingredient.quantity || 1)
             ),
+        0
+    );
+    const caloriesComplete = cookAsYouGoIngredients.every(ingredient =>
+        ingredient.caloriesPerServing != null && Number.isFinite(Number(ingredient.caloriesPerServing))
+    );
+    const totalCalories = cookAsYouGoIngredients.reduce(
+        (total, ingredient) => total + (ingredient.caloriesPerServing == null
+            ? 0
+            : Number(ingredient.caloriesPerServing) * Number(ingredient.quantity || 1)),
         0
     );
 
@@ -5239,6 +5259,9 @@ if (food) {
                 color:#3F6F2A;
             ">
                 ${totalCarbs.toFixed(1)} g carbs
+            </div>
+            <div style="font-size:19px;font-weight:800;color:#294A1D;margin-top:6px;">
+                ${caloriesComplete ? Math.round(totalCalories) + " calories" : "Calories unavailable for some ingredients"}
             </div>
         </div>
     `;
@@ -5351,7 +5374,8 @@ if (food) {
         cookAsYouGoIngredients.map(ingredient => ({
             food: ingredient.name,
             label: ingredient.servingLabel,
-            quantity: Number(ingredient.quantity || 1)
+            quantity: Number(ingredient.quantity || 1),
+            caloriesPerServing: ingredient.caloriesPerServing == null ? null : Number(ingredient.caloriesPerServing)
         }));
 
     const totalCarbs =
@@ -5370,6 +5394,7 @@ if (food) {
         name,
         ingredients,
         totalCarbs,
+        totalCalories: caloriesComplete ? Math.round(totalCalories) : null,
         plateCarbs: totalCarbs,
         servings: 1,
         portion: "plate",

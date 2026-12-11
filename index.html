@@ -7650,6 +7650,9 @@ function renderSavedRecipeIdeaCards(categoryFilter = "All") {
 
             const detailsOpen = openIdeaDetailsIndex === id;
             const servingCarbs = plate / servings;
+            const servingCalories = recipe.totalCalories == null || !Number.isFinite(Number(recipe.totalCalories))
+                ? null
+                : Math.round(Number(recipe.totalCalories) / servings);
             const targetIdea = Number.isInteger(recipe.autoIdeaIndex) ? mealIdeas[recipe.autoIdeaIndex] : null;
             const target = getMealIdeaTarget({
                 category: recipe.category || targetIdea?.category || "Dinner"
@@ -7696,6 +7699,7 @@ function renderSavedRecipeIdeaCards(categoryFilter = "All") {
                     <div class="idea-card-summary">
                         <h3>${escapeHTML(recipe.name)}</h3>
                         <strong>About ${formatCarbs(servingCarbs)}g carbs per ${servings} ${escapeHTML(recipePortionLabel(portion, servings))}</strong>
+                        <div style="color:#687064;font-size:12px;margin-top:4px;">${servingCalories == null ? "Calories unavailable" : "About " + servingCalories + " calories per serving"}</div>
                         ${ideaPantry.length ? `<div style="color:#687064;font-size:11px;margin-top:4px;">Uses ${matches} foods you have</div>` : ""}
                     </div>
 
@@ -7897,7 +7901,7 @@ function openMyCruncher() {
         Publish My Recipes
     </div>
     <div style="color:#687064;font-size:12px;line-height:1.45;margin-bottom:9px;">
-        Export your saved recipes, ingredients, carb information, and photos so they can be added to the Carb Cruncher app.
+        Export your saved recipes, ingredients, carb and available calorie information, and photos so they can be added to the Carb Cruncher app.
     </div>
     <button
         type="button"

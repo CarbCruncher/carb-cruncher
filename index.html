@@ -6487,6 +6487,27 @@ function renderMeal() {
 
     if (!list || !total) return;
 
+    // Fill calorie data for foods already saved in a family's meal before
+    // calorie tracking was added, using only a matching known serving.
+    let migratedMealCalories = false;
+    meal.forEach(item => {
+        if (item.caloriesPerServing != null) return;
+        const food = foods.find(entry => entry.name === item.name);
+        if (!food) return;
+        const savedLabel = item.servingLabel || item.serving || food.serving;
+        const servings = getUniqueMealServings(food);
+        const matchedServing = servings.find(serving =>
+            serving.originalLabel === savedLabel || serving.label === savedLabel
+        ) || servings.find(serving =>
+            serving.originalLabel === food.serving || serving.label === food.serving
+        );
+        if (matchedServing && matchedServing.calories != null && Number.isFinite(Number(matchedServing.calories))) {
+            item.caloriesPerServing = Number(matchedServing.calories);
+            migratedMealCalories = true;
+        }
+    });
+    if (migratedMealCalories) saveData();
+
     const displayMealItems = meal
         .map((item, index) => ({ item, index }))
         .sort((a, b) => Number(isDrinkMealItem(a.item)) - Number(isDrinkMealItem(b.item)));

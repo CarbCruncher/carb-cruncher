@@ -5833,12 +5833,13 @@ window.addSavedRecipeToMeal = function(recipeId) {
 
     const recipeIngredients =
         (recipe.ingredients || []).map(item => ({ ...item }));
+    const recipeCalories = mealIdeaCalories({ingredients:recipeIngredients});
 
     meal.push({
         name: recipe.name,
         servingLabel: "1 recipe",
         carbsPerServing: Number(recipe.totalCarbs) || 0,
-        caloriesPerServing: recipe.totalCalories == null ? null : Number(recipe.totalCalories),
+        caloriesPerServing: recipeCalories.complete ? Number(recipeCalories.total) : null,
         isDrink: false,
         quantity: 1,
         savedRecipeId: recipe.id,

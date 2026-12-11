@@ -3634,7 +3634,14 @@ function getFoodServings(food) {
         if (/\b(?:oz|ounce|lb|pound|gram)\b/.test(text)) return 2;
         return 1;
     };
-    return servings.map((serving,index)=>({serving,index})).sort((a,b)=>score(a.serving.label)-score(b.serving.label)||a.index-b.index).map(item=>item.serving);}
+    return servings.map((serving,index)=>({serving,index})).sort((a,b)=>score(a.serving.label)-score(b.serving.label)||a.index-b.index).map(item=>{
+        const serving = item.serving;
+        if (serving.calories == null && serving.label === food.serving && food.calories != null && Number.isFinite(Number(food.calories))) {
+            return {...serving, calories: Number(food.calories)};
+        }
+        return serving;
+    });
+}
 
 function getUniqueMealServings(food) {
     const servings = getFoodServings(food);

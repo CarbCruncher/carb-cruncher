@@ -1594,13 +1594,15 @@ const foods = [
         name: "Brown Rice",
         serving: "1 cup cooked",
         carbs: 45,
+        calories: 216,
+        calorieSource: "USDA FoodData Central, cooked long-grain brown rice",
         category: "Grains",
         carbsPerOunce: 8.1,
         servingOptions: [
-            { label: "1 cup cooked", amount: 1, carbs: 45 },
-            { label: "1/2 cup cooked", amount: 0.5, carbs: 22.5 },
-            { label: "1/3 cup cooked", amount: 1 / 3, carbs: 15 },
-            { label: "1/4 cup cooked", amount: 0.25, carbs: 11.25 }
+            { label: "1 cup cooked", amount: 1, carbs: 45, calories: 216 },
+            { label: "1/2 cup cooked", amount: 0.5, carbs: 22.5, calories: 108 },
+            { label: "1/3 cup cooked", amount: 1 / 3, carbs: 15, calories: 72 },
+            { label: "1/4 cup cooked", amount: 0.25, carbs: 11.25, calories: 54 }
         ]
     },
 
@@ -1608,11 +1610,13 @@ const foods = [
         name: "White Rice",
         serving: "1 cup cooked",
         carbs: 45,
+        calories: 205,
+        calorieSource: "USDA FoodData Central, cooked enriched long-grain white rice",
         category: "Grains",
         carbsPerOunce: 8.1,
         servingOptions: [
-            { label: "1 cup cooked", amount: 1, carbs: 45 },
-            { label: "1/2 cup cooked", amount: 0.5, carbs: 22.5 }
+            { label: "1 cup cooked", amount: 1, carbs: 45, calories: 205 },
+            { label: "1/2 cup cooked", amount: 0.5, carbs: 22.5, calories: 103 }
         ]
     },
 
@@ -1677,16 +1681,18 @@ const foods = [
         name: "Chicken Breast",
         serving: "3 oz cooked",
         carbs: 0,
+        calories: 128,
+        calorieSource: "USDA FoodData Central, cooked skinless chicken breast meat; 3 oz",
         category: "Protein",
         servingOptions: [
             { label: "1 chicken breast", amount: 1, carbs: 0 },
             { label: "1/2 chicken breast", amount: 0.5, carbs: 0 },
             { label: "1/4 chicken breast", amount: 0.25, carbs: 0 },
-            { label: "1 oz cooked (weight)", amount: 1, carbs: 0 },
-            { label: "2 oz cooked (weight)", amount: 2, carbs: 0 },
-            { label: "3 oz cooked (weight)", amount: 3, carbs: 0 },
-            { label: "6 oz cooked (weight)", amount: 6, carbs: 0 },
-            { label: "8 oz cooked (weight)", amount: 8, carbs: 0 },
+            { label: "1 oz cooked (weight)", amount: 1, carbs: 0, calories: 43 },
+            { label: "2 oz cooked (weight)", amount: 2, carbs: 0, calories: 85 },
+            { label: "3 oz cooked (weight)", amount: 3, carbs: 0, calories: 128 },
+            { label: "6 oz cooked (weight)", amount: 6, carbs: 0, calories: 256 },
+            { label: "8 oz cooked (weight)", amount: 8, carbs: 0, calories: 341 },
             { label: "1/4 lb package (raw weight)", amount: 0.25, carbs: 0 },
             { label: "1/2 lb package (raw weight)", amount: 0.5, carbs: 0 },
             { label: "1 lb package (raw weight)", amount: 1, carbs: 0 }
@@ -1714,13 +1720,15 @@ const foods = [
         name: "Egg",
         serving: "1 large egg",
         carbs: 1,
+        calories: 72,
+        calorieSource: "USDA FoodData Central, one large whole egg",
         category: "Protein",
         carbsPerOunce: 0.6,
         servingOptions: [
-            { label: "1 large egg", amount: 1, carbs: 1 },
-            { label: "2 large eggs", amount: 2, carbs: 2 },
-            { label: "3 large eggs", amount: 3, carbs: 3 },
-            { label: "1/2 large egg", amount: 0.5, carbs: 0.5 }
+            { label: "1 large egg", amount: 1, carbs: 1, calories: 72 },
+            { label: "2 large eggs", amount: 2, carbs: 2, calories: 144 },
+            { label: "3 large eggs", amount: 3, carbs: 3, calories: 216 },
+            { label: "1/2 large egg", amount: 0.5, carbs: 0.5, calories: 36 }
         ]
     },
 
@@ -1833,17 +1841,17 @@ const foods = [
     { name: "Quinoa, cooked", serving: "1 cup cooked", carbs: 39, calories: 222, calorieSource: "USDA FoodData Central, cooked quinoa", category: "Grains", carbsPerOunce: 6.9, servingOptions: [{label:"1 cup cooked",amount:1,carbs:39,calories:222},{label:"1/2 cup cooked",amount:0.5,carbs:19.5,calories:111}] },
     { name: "Corn Tortilla", serving: "1 medium tortilla", carbs: 12, category: "Grains", carbsPerOunce: 12, servingOptions: [{label:"1 tortilla",amount:1,carbs:12},{label:"2 tortillas",amount:2,carbs:24}] },
     { name: "Whole Wheat Bread", serving: "1 slice", carbs: 13, category: "Grains", servingOptions: [{label:"1 slice",amount:1,carbs:13},{label:"2 slices",amount:2,carbs:26}] },
-    { name: "Pinto Beans, cooked", serving: "1/2 cup", carbs: 22, category: "Legumes", carbsPerOunce: 6.1, servingOptions: [{label:"1/2 cup cooked",amount:0.5,carbs:22},{label:"1 cup cooked",amount:1,carbs:44},{label:"1 can (15 oz, drained)",amount:1,carbs:45}] },
-    { name: "Lentils, cooked", serving: "1/2 cup", carbs: 20, category: "Legumes", carbsPerOunce: 5.7, servingOptions: [{label:"1/2 cup",amount:0.5,carbs:20},{label:"1/2 cup cooked",amount:0.5,carbs:20},{label:"1 cup cooked",amount:1,carbs:40}] },
-    { name: "Chickpeas, cooked", serving: "1/2 cup", carbs: 22, category: "Legumes", carbsPerOunce: 6.2, servingOptions: [{label:"1/2 cup",amount:0.5,carbs:22},{label:"1/2 cup cooked",amount:0.5,carbs:22},{label:"1 cup cooked",amount:1,carbs:45},{label:"1 can (15 oz, drained)",amount:1,carbs:45}] },
-    { name: "Green Peas", serving: "1/2 cup", carbs: 11, category: "Vegetables", carbsPerOunce: 3.1, servingOptions: [{label:"1/2 cup",amount:0.5,carbs:11},{label:"1 cup",amount:1,carbs:21},{label:"1 can (15 oz, drained)",amount:1,carbs:40}] },
+    { name: "Pinto Beans, cooked", serving: "1/2 cup", carbs: 22, calories: 122, calorieSource: "USDA FoodData Central, cooked pinto beans", category: "Legumes", carbsPerOunce: 6.1, servingOptions: [{label:"1/2 cup cooked",amount:0.5,carbs:22,calories:122},{label:"1 cup cooked",amount:1,carbs:44,calories:244},{label:"1 can (15 oz, drained)",amount:1,carbs:45}] },
+    { name: "Lentils, cooked", serving: "1/2 cup", carbs: 20, calories: 115, calorieSource: "USDA FoodData Central, cooked lentils", category: "Legumes", carbsPerOunce: 5.7, servingOptions: [{label:"1/2 cup",amount:0.5,carbs:20,calories:115},{label:"1/2 cup cooked",amount:0.5,carbs:20},{label:"1 cup cooked",amount:1,carbs:40,calories:230}] },
+    { name: "Chickpeas, cooked", serving: "1/2 cup", carbs: 22, calories: 134, calorieSource: "USDA FoodData Central, cooked chickpeas", category: "Legumes", carbsPerOunce: 6.2, servingOptions: [{label:"1/2 cup",amount:0.5,carbs:22,calories:134},{label:"1/2 cup cooked",amount:0.5,carbs:22},{label:"1 cup cooked",amount:1,carbs:45,calories:269},{label:"1 can (15 oz, drained)",amount:1,carbs:45}] },
+    { name: "Green Peas", serving: "1/2 cup", carbs: 11, calories: 67, calorieSource: "USDA FoodData Central, cooked green peas", category: "Vegetables", carbsPerOunce: 3.1, servingOptions: [{label:"1/2 cup",amount:0.5,carbs:11,calories:67},{label:"1 cup",amount:1,carbs:21,calories:134},{label:"1 can (15 oz, drained)",amount:1,carbs:40}] },
     { name: "Cucumber", serving: "1/2 cup sliced", carbs: 2, calories: 8, calorieSource: "USDA FoodData Central, SR Legacy, FDC 168409; raw cucumber with peel", category: "Vegetables", carbsPerOunce: 0.5, servingOptions: [{label:"1/2 cup sliced",amount:0.5,carbs:2,calories:8},{label:"1 slice",amount:0.1,carbs:0.2,calories:1},{label:"1 cup sliced",amount:1,carbs:4,calories:16},{label:"1 medium cucumber",amount:1,carbs:7,calories:45}] },
     { name: "Bell Pepper", serving: "1/2 cup sliced", carbs: 4, category: "Vegetables", carbsPerOunce: 1.1, servingOptions: [{label:"1/2 cup sliced",amount:0.5,carbs:4},{label:"1 slice",amount:0.05,carbs:0.3},{label:"1 cup sliced",amount:1,carbs:9},{label:"1 medium pepper",amount:1,carbs:6}] },
     { name: "Onion", serving: "1/2 cup chopped", carbs: 8, calories: 32, calorieSource: "USDA FoodData Central, raw onion", category: "Vegetables", carbsPerOunce: 2.4, servingOptions: [{label:"1 tablespoon chopped",amount:0.0625,carbs:1,calories:4},{label:"1 slice",amount:0.06,carbs:0.5,calories:3},{label:"1/8 cup chopped",amount:0.125,carbs:2,calories:8},{label:"1/4 cup chopped",amount:0.25,carbs:4,calories:16},{label:"1/2 cup chopped",amount:0.5,carbs:8,calories:32},{label:"1 cup chopped",amount:1,carbs:16,calories:64},{label:"1 medium onion",amount:1,carbs:10,calories:44}] },
     { name: "Cabbage", serving: "1 cup shredded", carbs: 5, calories: 22, calorieSource: "USDA FoodData Central, raw green cabbage", category: "Vegetables", carbsPerOunce: 1.4, servingOptions: [{label:"1 cup shredded",amount:1,carbs:5,calories:22},{label:"1/2 cup shredded",amount:0.5,carbs:2.5,calories:11},{label:"1/2 head",amount:0.5,carbs:22}] },
     { name: "Cauliflower", serving: "1 cup chopped", carbs: 5, calories: 27, calorieSource: "USDA FoodData Central, SR Legacy, FDC 169986; raw cauliflower", category: "Vegetables", carbsPerOunce: 1.4, servingOptions: [{label:"1 cup chopped",amount:1,carbs:5,calories:27},{label:"1/2 cup chopped",amount:0.5,carbs:2.5,calories:14},{label:"1 head",amount:1,carbs:29}] },
     { name: "Zucchini", serving: "1 medium zucchini", carbs: 6, calories: 33, calorieSource: "USDA FoodData Central, raw zucchini with skin", category: "Vegetables", carbsPerOunce: 1.1, servingOptions: [{label:"1 medium zucchini",amount:1,carbs:6,calories:33},{label:"1 cup sliced",amount:1,carbs:4,calories:19},{label:"1/2 cup sliced",amount:0.5,carbs:2,calories:10}] },
-    { name: "Avocado", serving: "1/2 medium avocado", carbs: 6, category: "Fruit", carbsPerOunce: 1.1, servingOptions: [{label:"1/2 medium avocado",amount:0.5,carbs:6},{label:"1 medium avocado",amount:1,carbs:12},{label:"1/2 cup sliced",amount:0.5,carbs:6}] },
+    { name: "Avocado", serving: "1/2 medium avocado", carbs: 6, calories: 120, calorieSource: "USDA FoodData Central, raw avocado", category: "Fruit", carbsPerOunce: 1.1, servingOptions: [{label:"1/2 medium avocado",amount:0.5,carbs:6,calories:120},{label:"1 medium avocado",amount:1,carbs:12,calories:240},{label:"1/2 cup sliced",amount:0.5,carbs:6}] },
     { name: "Orange", serving: "1 medium orange", carbs: 15, calories: 62, calorieSource: "USDA FoodData Central, SR Legacy, FDC 169097", category: "Fruit", carbsPerOunce: 3.5, servingOptions: [{label:"1 medium orange",amount:1,carbs:15,calories:62},{label:"1/2 orange",amount:0.5,carbs:7.5,calories:31},{label:"1 cup sections",amount:1,carbs:21,calories:85}] },
     { name: "Grapes", serving: "1 cup", carbs: 27, calories: 104, calorieSource: "USDA FoodData Central, SR Legacy, FDC 174683", category: "Fruit", carbsPerOunce: 4.8, servingOptions: [{label:"1 cup",amount:1,carbs:27,calories:104},{label:"1/2 cup",amount:0.5,carbs:13.5,calories:52},{label:"1 handful (about 1/2 cup)",amount:0.5,carbs:13.5,calories:52}] },
     { name: "Blueberries", serving: "1 cup", carbs: 21, calories: 84, calorieSource: "USDA FoodData Central, SR Legacy, FDC 171711", category: "Fruit", carbsPerOunce: 4.2, servingOptions: [{label:"1 cup",amount:1,carbs:21,calories:84},{label:"1/2 cup",amount:0.5,carbs:10.5,calories:42},{label:"1/3 cup",amount:1/3,carbs:7,calories:28},{label:"1/4 cup",amount:0.25,carbs:5.3,calories:21}] },

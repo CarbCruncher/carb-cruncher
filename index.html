@@ -6032,6 +6032,9 @@ function renderMeal() {
                             item.quantity || 1
                         );
 
+                    const caloriesPerServing =
+                        item.caloriesPerServing == null ? null : Number(item.caloriesPerServing);
+
 
                     return `
 
@@ -6073,7 +6076,10 @@ function renderMeal() {
                                     ">
                                         ${formatCarbs(
                                             carbs
-                                        )}g per serving
+                                        )}g carbs per serving
+                                    </div>
+                                    <div style="font-size:13px;color:#687064;margin-top:3px;">
+                                        ${caloriesPerServing == null ? "Calories not available yet" : Math.round(caloriesPerServing) + " cal per serving"}
                                     </div>
                                     ${zeroCarbNote(carbs)}
 
@@ -6275,6 +6281,16 @@ function renderMeal() {
             ">
                 ${formatCarbs(totalCarbs)}g
             </div>
+
+            <div style="font-family:Caveat,cursive;font-size:30px;margin-top:12px;">
+                Total Calories
+            </div>
+            <div style="font-size:34px;font-weight:800;">
+                ${Math.round(totalCalories)} cal
+            </div>
+            <p style="color:#F2F4EC;font-size:13px;line-height:1.45;margin:7px 0 0;">
+                ${caloriesComplete ? "Calories for all items, including drinks." : "Incomplete total — some items do not have calorie information yet. This is the recorded subtotal."}
+            </p>
 
         </div>
         ${hasFoods ? `<div id="mealAverageCard" class="carb-total-panel" style="background:#24364B;color:#FFFFFF;border-radius:26px;padding:20px;margin-top:12px;text-align:center;"><div style="font-family:Caveat,cursive;font-size:34px;">Average Carbs Per Plate</div><div id="mealCarbsPerServing" aria-live="polite" style="font-size:38px;font-weight:800;line-height:1.2;">${formatCarbs(plateCarbs / mealServingCount)}g</div><p style="color:#F2F4EC;font-size:14px;line-height:1.5;margin:8px 0 14px;">Average carbs from foods on each plate. Drinks are included in Total Carbs above, but not in this plate estimate.</p><div style="display:flex;justify-content:center;align-items:center;gap:10px;flex-wrap:wrap;"><label for="mealServingCount" style="font-weight:800;">Divide food by people / plates:</label><input id="mealServingCount" type="number" min="1" max="100" step="1" value="${mealServingCount}" oninput="updateMealServingCount(this.value)" style="width:105px;padding:10px;border:2px solid #D9E1D1;border-radius:9px;background:#FFFDF7;color:#294A1D;font:inherit;font-weight:800;"></div></div>` : ""}`;

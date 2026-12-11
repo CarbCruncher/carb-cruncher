@@ -8266,7 +8266,6 @@ function renderSavedRecipeIdeaCards(categoryFilter = "All") {
             const recipeTotalCalories = recipe.totalCalories != null && Number.isFinite(Number(recipe.totalCalories))
                 ? Number(recipe.totalCalories)
                 : (recipeCalorieInfo.complete ? recipeCalorieInfo.total : null);
-            const servingCalories = recipeTotalCalories == null ? null : Math.round(recipeTotalCalories / servings);
             const targetIdea = Number.isInteger(recipe.autoIdeaIndex) ? mealIdeas[recipe.autoIdeaIndex] : null;
             const target = getMealIdeaTarget({
                 category: recipe.category || targetIdea?.category || "Dinner"

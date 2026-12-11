@@ -3681,7 +3681,7 @@ function getUniqueMealServings(food) {
                 String(serving.label || "1 serving"),
                 Number(serving.carbs),
                 serving.label,
-                /\\(estimate\\)/i.test(String(serving.label || "")),
+                /\(estimate\)/i.test(String(serving.label || "")),
                 serving.calories
             );
         }

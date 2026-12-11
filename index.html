@@ -2731,6 +2731,37 @@ function openAddYourOwnFood() {
                 "
             >
 
+            <label
+                style="
+                    display:block;
+                    color:#294A1D;
+                    font-weight:800;
+                    font-size:13px;
+                    margin:10px 0 4px;
+                "
+            >
+                Calories per serving (optional)
+            </label>
+
+            <input
+                id="personalFoodCalories"
+                type="number"
+                min="0"
+                max="5000"
+                step="1"
+                placeholder="Example: 45"
+                style="
+                    width:150px;
+                    box-sizing:border-box;
+                    padding:10px;
+                    border:1px solid #C8D3C0;
+                    border-radius:9px;
+                    background:#FFFDF7;
+                    color:#263025;
+                    font:inherit;
+                "
+            >
+
             <button
                 type="button"
                 onclick="savePersonalFood()"
@@ -2798,6 +2829,9 @@ function savePersonalFood() {
     const carbs =
         Number(field("personalFoodCarbs")?.value);
 
+    const caloriesInput = String(field("personalFoodCalories")?.value || "").trim();
+    const calories = caloriesInput === "" ? null : Number(caloriesInput);
+
     const status =
         field("personalFoodStatus");
 
@@ -2805,7 +2839,8 @@ function savePersonalFood() {
         !name ||
         !serving ||
         !Number.isFinite(carbs) ||
-        carbs < 0
+        carbs < 0 ||
+        (calories !== null && (!Number.isFinite(calories) || calories < 0))
     ) {
         if (status) {
             status.textContent =
@@ -2832,23 +2867,27 @@ function savePersonalFood() {
         name,
         serving,
         carbs,
+        ...(calories !== null ? { calories, calorieSource: "Entered by user" } : {}),
         category: "Personal Foods",
         personal: true,
         servingOptions: [
             {
                 label: `1 serving (${serving})`,
                 amount: 1,
-                carbs
+                carbs,
+                ...(calories !== null ? { calories } : {})
             },
             {
                 label: `1/2 serving (${serving})`,
                 amount: 0.5,
-                carbs: carbs * 0.5
+                carbs: carbs * 0.5,
+                ...(calories !== null ? { calories: calories * 0.5 } : {})
             },
             {
                 label: `1/4 serving (${serving})`,
                 amount: 0.25,
-                carbs: carbs * 0.25
+                carbs: carbs * 0.25,
+                ...(calories !== null ? { calories: calories * 0.25 } : {})
             }
         ]
     };
@@ -2871,7 +2910,7 @@ function savePersonalFood() {
     }, 300);
 }
 function brandedFoodFormHTML() {
-    return `<details id="brandedFoodForm" style="background:#FFFDF7;border:2px solid #D9E1D1;border-radius:18px;padding:14px;margin:0 0 14px;"><summary style="cursor:pointer;color:#294A1D;font-weight:800;font-size:16px;">Add a branded food from its package label</summary><p style="color:#596454;font-size:14px;line-height:1.5;margin:9px 0;">Use the serving size and Total Carbohydrate on the Nutrition Facts label. This local app does not import USDA records automatically. You can <a href="https://fdc.nal.usda.gov/food-search/?type=Branded" target="_blank" rel="noopener" style="color:#294A1D;font-weight:800;">search USDA FoodData Central</a>, then enter the package label here. Review saved entries about every 6 months, or sooner if the package changes.</p><input id="brandFoodEditName" type="hidden" value=""><label style="display:block;color:#294A1D;font-weight:800;font-size:13px;margin:8px 0 4px;">Brand</label><input id="brandFoodBrand" placeholder="Example: store or brand name" style="width:100%;box-sizing:border-box;padding:10px;border:1px solid #C8D3C0;border-radius:9px;font:inherit;"><label style="display:block;color:#294A1D;font-weight:800;font-size:13px;margin:8px 0 4px;">Food or product</label><input id="brandFoodProduct" placeholder="Example: plain yogurt" style="width:100%;box-sizing:border-box;padding:10px;border:1px solid #C8D3C0;border-radius:9px;font:inherit;"><label style="display:block;color:#294A1D;font-weight:800;font-size:13px;margin:8px 0 4px;">Serving size from package</label><input id="brandFoodServing" placeholder="Example: 1 cup (170 g)" style="width:100%;box-sizing:border-box;padding:10px;border:1px solid #C8D3C0;border-radius:9px;font:inherit;"><label style="display:block;color:#294A1D;font-weight:800;font-size:13px;margin:8px 0 4px;">Total carbohydrate per serving (g)</label><input id="brandFoodCarbs" type="number" min="0" max="300" step="0.1" placeholder="Example: 12" style="width:150px;box-sizing:border-box;padding:10px;border:1px solid #C8D3C0;border-radius:9px;font:inherit;"><button type="button" onclick="saveBrandedFood()" style="display:block;border:0;background:#3F6F2A;color:white;border-radius:10px;padding:10px 14px;font-weight:800;margin-top:10px;">${editingBrandedFoodName ? "Update package information" : "Add branded food"}</button><p id="brandFoodStatus" aria-live="polite" style="margin:8px 0 0;color:#596454;font-size:13px;"></p></details>`;
+    return `<details id="brandedFoodForm" style="background:#FFFDF7;border:2px solid #D9E1D1;border-radius:18px;padding:14px;margin:0 0 14px;"><summary style="cursor:pointer;color:#294A1D;font-weight:800;font-size:16px;">Add a branded food from its package label</summary><p style="color:#596454;font-size:14px;line-height:1.5;margin:9px 0;">Use the serving size and Total Carbohydrate on the Nutrition Facts label. This local app does not import USDA records automatically. You can <a href="https://fdc.nal.usda.gov/food-search/?type=Branded" target="_blank" rel="noopener" style="color:#294A1D;font-weight:800;">search USDA FoodData Central</a>, then enter the package label here. Review saved entries about every 6 months, or sooner if the package changes.</p><input id="brandFoodEditName" type="hidden" value=""><label style="display:block;color:#294A1D;font-weight:800;font-size:13px;margin:8px 0 4px;">Brand</label><input id="brandFoodBrand" placeholder="Example: store or brand name" style="width:100%;box-sizing:border-box;padding:10px;border:1px solid #C8D3C0;border-radius:9px;font:inherit;"><label style="display:block;color:#294A1D;font-weight:800;font-size:13px;margin:8px 0 4px;">Food or product</label><input id="brandFoodProduct" placeholder="Example: plain yogurt" style="width:100%;box-sizing:border-box;padding:10px;border:1px solid #C8D3C0;border-radius:9px;font:inherit;"><label style="display:block;color:#294A1D;font-weight:800;font-size:13px;margin:8px 0 4px;">Serving size from package</label><input id="brandFoodServing" placeholder="Example: 1 cup (170 g)" style="width:100%;box-sizing:border-box;padding:10px;border:1px solid #C8D3C0;border-radius:9px;font:inherit;"><label style="display:block;color:#294A1D;font-weight:800;font-size:13px;margin:8px 0 4px;">Total carbohydrate per serving (g)</label><input id="brandFoodCarbs" type="number" min="0" max="300" step="0.1" placeholder="Example: 12" style="width:150px;box-sizing:border-box;padding:10px;border:1px solid #C8D3C0;border-radius:9px;font:inherit;"><label style="display:block;color:#294A1D;font-weight:800;font-size:13px;margin:8px 0 4px;">Calories per serving (optional)</label><input id="brandFoodCalories" type="number" min="0" max="5000" step="1" placeholder="Example: 120" style="width:150px;box-sizing:border-box;padding:10px;border:1px solid #C8D3C0;border-radius:9px;font:inherit;"><button type="button" onclick="saveBrandedFood()" style="display:block;border:0;background:#3F6F2A;color:white;border-radius:10px;padding:10px 14px;font-weight:800;margin-top:10px;">${editingBrandedFoodName ? "Update package information" : "Add branded food"}</button><p id="brandFoodStatus" aria-live="polite" style="margin:8px 0 0;color:#596454;font-size:13px;"></p></details>`;
 }
 
 function saveBrandedFood() {
@@ -2881,8 +2920,10 @@ function saveBrandedFood() {
     const product=String(field("brandFoodProduct")?.value || "").trim();
     const serving=String(field("brandFoodServing")?.value || "").trim();
     const carbs=Number(field("brandFoodCarbs")?.value);
+    const caloriesInput=String(field("brandFoodCalories")?.value || "").trim();
+    const calories=caloriesInput==="" ? null : Number(caloriesInput);
     const status=field("brandFoodStatus");
-    if (!brand || !product || !serving || !Number.isFinite(carbs) || carbs<0) {
+    if (!brand || !product || !serving || !Number.isFinite(carbs) || carbs<0 || (calories!==null && (!Number.isFinite(calories) || calories<0))) {
         if (status) status.textContent="Add the brand, product name, package serving size, and carbs per serving.";
         return;
     }
@@ -2892,14 +2933,14 @@ function saveBrandedFood() {
         return;
     }
     let food=editName ? foods.find(item=>item.name===editName) : null;
-    const record={name,brand,productName:product,serving,carbs,category:"Branded Foods",branded:true,lastVerified:new Date().toISOString(),servingOptions:[{label:`1 package serving (${serving})`,amount:1,carbs},{label:`1/2 package serving (${serving})`,amount:0.5,carbs:carbs*0.5},{label:`1/3 package serving (${serving})`,amount:1/3,carbs:carbs/3},{label:`1/4 package serving (${serving})`,amount:0.25,carbs:carbs*0.25}]};
+    const record={name,brand,productName:product,serving,carbs,...(calories!==null ? {calories,calorieSource:"Entered from package label"} : {}),category:"Branded Foods",branded:true,lastVerified:new Date().toISOString(),servingOptions:[{label:`1 package serving (${serving})`,amount:1,carbs,...(calories!==null ? {calories} : {})},{label:`1/2 package serving (${serving})`,amount:0.5,carbs:carbs*0.5,...(calories!==null ? {calories:calories*0.5} : {})},{label:`1/3 package serving (${serving})`,amount:1/3,carbs:carbs/3,...(calories!==null ? {calories:calories/3} : {})},{label:`1/4 package serving (${serving})`,amount:0.25,carbs:carbs*0.25,...(calories!==null ? {calories:calories*0.25} : {})}]};
     if (food) Object.assign(food,record); else { food=record; foods.push(food); }
     const customIndex=savedCustomFoods.findIndex(item=>item.name===name);
     if (customIndex>=0) savedCustomFoods[customIndex]=food; else savedCustomFoods.push(food);
     localStorage.setItem("carbCruncherCustomFoods",JSON.stringify(savedCustomFoods));
     editingBrandedFoodName=null;
     if (status) status.textContent=`${name} saved. Check the package again in about 6 months.`;
-    ["brandFoodBrand","brandFoodProduct","brandFoodServing","brandFoodCarbs"].forEach(id=>{const input=field(id);if(input){input.value="";input.readOnly=false;}});
+    ["brandFoodBrand","brandFoodProduct","brandFoodServing","brandFoodCarbs","brandFoodCalories"].forEach(id=>{const input=field(id);if(input){input.value="";input.readOnly=false;}});
     const saveButton=document.getElementById("brandedFoodForm")?.querySelector("button"); if (saveButton) saveButton.textContent="Add branded food";
     if (document.getElementById("foodSearch")?.value) renderFoodResults(document.getElementById("foodSearch").value);
     if (document.getElementById("mealList")) renderFoodResultsForMeal(document.getElementById("foodSearch")?.value || "");
@@ -2912,7 +2953,7 @@ function editBrandedFood(name) {
     editingBrandedFoodName=name;
     const details=document.getElementById("brandedFoodForm"); if (details) details.open=true;
     const set=(id,value)=>{const input=document.getElementById(id);if(input)input.value=value;};
-    set("brandFoodEditName",food.name); set("brandFoodBrand",food.brand || ""); set("brandFoodProduct",food.productName || food.name); set("brandFoodServing",food.serving || ""); set("brandFoodCarbs",food.carbs);
+    set("brandFoodEditName",food.name); set("brandFoodBrand",food.brand || ""); set("brandFoodProduct",food.productName || food.name); set("brandFoodServing",food.serving || ""); set("brandFoodCarbs",food.carbs); set("brandFoodCalories",food.calories == null ? "" : food.calories);
     ["brandFoodBrand","brandFoodProduct"].forEach(id=>{const input=document.getElementById(id);if(input)input.readOnly=true;});
     const button=details?.querySelector("button"); if (button) button.textContent="Update package information";
     details?.scrollIntoView({behavior:"smooth",block:"center"});

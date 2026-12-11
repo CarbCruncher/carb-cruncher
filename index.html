@@ -5940,7 +5940,7 @@ function renderMeal() {
         .map((item, index) => ({ item, index }))
         .sort((a, b) => Number(isDrinkMealItem(a.item)) - Number(isDrinkMealItem(b.item)));
     const totalCarbs = meal.reduce((sum, item) => sum + Number(item.carbsPerServing ?? item.carbs ?? 0) * Number(item.quantity || 1), 0);
-    const caloriesComplete = meal.every(item => item.caloriesPerServing != null && Number.isFinite(Number(item.caloriesPerServing)));
+    const caloriesComplete = meal.length > 0 && meal.every(item => item.caloriesPerServing != null && Number.isFinite(Number(item.caloriesPerServing)));
     const totalCalories = meal.reduce((sum, item) => sum + (item.caloriesPerServing == null ? 0 : Number(item.caloriesPerServing) * Number(item.quantity || 1)), 0);
     const plateCarbs = meal.reduce((sum, item) => sum + (isDrinkMealItem(item) ? 0 : Number(item.carbsPerServing ?? item.carbs ?? 0) * Number(item.quantity || 1)), 0);
     const hasFoods = meal.some(item => !isDrinkMealItem(item));
@@ -6034,6 +6034,8 @@ function renderMeal() {
 
                     const caloriesPerServing =
                         item.caloriesPerServing == null ? null : Number(item.caloriesPerServing);
+                    const itemCalories =
+                        caloriesPerServing == null ? null : Math.round(caloriesPerServing * quantity);
 
 
                     return `
@@ -6080,6 +6082,9 @@ function renderMeal() {
                                     </div>
                                     <div style="font-size:13px;color:#687064;margin-top:3px;">
                                         ${caloriesPerServing == null ? "Calories not available yet" : Math.round(caloriesPerServing) + " cal per serving"}
+                                    </div>
+                                    <div style="font-size:13px;color:#3F6F2A;font-weight:800;margin-top:3px;">
+                                        ${itemCalories == null ? "Item calories unavailable" : itemCalories + " cal for this quantity"}
                                     </div>
                                     ${zeroCarbNote(carbs)}
 

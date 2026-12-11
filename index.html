@@ -2978,6 +2978,11 @@ function renderFoodResults(query) {
             const total =
                 food.carbs * quantity;
 
+            const servingOptions = food.servingOptions || [];
+            const selectedServing = servingOptions[lookupQuantities[food.name + "_servingIndex"] || 0] || servingOptions[0];
+            const servingCalories = selectedServing && selectedServing.calories != null ? selectedServing.calories : food.calories;
+            const calorieTotal = servingCalories == null ? null : Math.round(servingCalories * quantity);
+
             const safeName =
                 food.name.replace(/[^a-zA-Z0-9]/g, "-");
 
@@ -3020,15 +3025,20 @@ function renderFoodResults(query) {
 
                         </div>
 
-                        <div style="
-                            background: #E4EBDD;
-                            color: #294A1D;
-                            border-radius: 18px;
-                            padding: 9px 12px;
-                            font-weight: 800;
-                            white-space: nowrap;
-                        ">
-                            ${food.carbs}g
+                        <div style="text-align:right;">
+                            <div style="
+                                background: #E4EBDD;
+                                color: #294A1D;
+                                border-radius: 18px;
+                                padding: 9px 12px;
+                                font-weight: 800;
+                                white-space: nowrap;
+                            ">
+                                ${food.carbs}g
+                            </div>
+                            <div id="lookup-calories-${safeName}" style="color:#687064;font-size:13px;margin-top:6px;white-space:nowrap;">
+                                ${calorieTotal == null ? "Calories not available yet" : calorieTotal + " cal"}
+                            </div>
                         </div>
 
                     </div>
@@ -3088,7 +3098,6 @@ function renderFoodResults(query) {
 
                             <button
                                 type="button"
-                                onclick="openQuickLookup()"
                                 onclick="changeLookupQuantity('${escapeQuotes(food.name)}', 1)"
                                 style="
                                     width: 40px;
@@ -3204,6 +3213,11 @@ function changeLookupQuantity(foodName, amount) {
             `lookup-total-${safeName}`
         );
 
+    const calorieElement =
+        document.getElementById(
+            `lookup-calories-${safeName}`
+        );
+
 
   if (quantityElement) {
 
@@ -3219,7 +3233,8 @@ const options =
         {
             label: food.serving || "1 serving",
             amount: 1,
-            carbs: food.carbs
+            carbs: food.carbs,
+            calories: food.calories
         }
     ];
 
@@ -3235,15 +3250,19 @@ const selected =
 
 
 if (totalElement) {
-
     totalElement.textContent =
         `${selected.carbs * lookupQuantities[foodName]}g`;
-
 }
 
+const selectedCalories =
+    selected.calories != null ? selected.calories : food.calories;
 
-totalElement.textContent =
-    `${selected.carbs * lookupQuantities[foodName]}g`;
+if (calorieElement) {
+    calorieElement.textContent =
+        selectedCalories == null
+            ? "Calories not available yet"
+            : `${Math.round(selectedCalories * lookupQuantities[foodName])} cal`;
+}
 
 
 }

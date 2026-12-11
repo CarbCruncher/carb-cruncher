@@ -7144,7 +7144,9 @@ function updateCurrentMealRecipePreview() {
     const mealIngredients = meal.map(item => ({food:item.name,label:item.servingLabel,quantity:Number(item.quantity || 1),isDrink:isDrinkMealItem(item)}));
     const total = mealIdeaNutrition({ingredients:mealIngredients});
     const plate = mealIdeaPlateNutrition({ingredients:mealIngredients});
-    preview.textContent = `Batch total: ${formatCarbs(total)}g · About ${formatCarbs(plate/count)}g per ${count} ${recipePortionLabel(currentMealRecipeDraft.portion,count)}${name ? ` · “${name}”` : ""}`;
+    const calorieInfo = mealIdeaCalories({ingredients:mealIngredients});
+    const calorieText = calorieInfo.complete ? ` · ${Math.round(calorieInfo.total)} calories per batch · ${Math.round(calorieInfo.total/count)} per serving` : " · Calories unavailable for some ingredients";
+    preview.textContent = `Batch total: ${formatCarbs(total)}g · About ${formatCarbs(plate/count)}g per ${count} ${recipePortionLabel(currentMealRecipeDraft.portion,count)}${calorieText}${name ? ` · “${name}”` : ""}`;
 }
 function saveCurrentMealAsMealIdea() {
     if (!meal.length) return;
@@ -7294,8 +7296,10 @@ function saveCurrentMealAsRecipe() {
 ).trim(); const ingredients = meal.map(item => ({food:item.name,label:item.servingLabel,quantity:Number(item.quantity || 1),isDrink:isDrinkMealItem(item)}));
     const totalCarbs = mealIdeaNutrition({ingredients});
     const plateCarbs = mealIdeaPlateNutrition({ingredients});
+    const calorieInfo = mealIdeaCalories({ingredients});
+    const totalCalories = calorieInfo.complete ? Math.round(calorieInfo.total) : null;
     savedRecipes.push
-    ({id:`${Date.now()}-${Math.random().toString(36).slice(2,8)}`,name,ingredients,totalCarbs,plateCarbs,servings,portion,category,instructions,photoData:currentMealRecipeDraft.photoData || "",createdAt:new Date().toISOString()});saveData();
+    ({id:`${Date.now()}-${Math.random().toString(36).slice(2,8)}`,name,ingredients,totalCarbs,plateCarbs,totalCalories,servings,portion,category,instructions,photoData:currentMealRecipeDraft.photoData || "",createdAt:new Date().toISOString()});saveData();
     currentMealRecipeDraft = {name,servings,portion,category};
     currentMealRecipeFeedback = `Saved “${name}” to My Recipes.`;
     const status = document.getElementById("currentMealRecipeStatus");
@@ -7410,6 +7414,8 @@ function saveMealIdeaRecipe(index) {
     const portion = (document.getElementById(`idea-batch-portion-${index}`)?.value || ideaRecipeDrafts[index]?.portion || "plate").trim() || "portion";
     const category = document.getElementById(`idea-recipe-category-${index}`)?.value || ideaRecipeDrafts[index]?.category || mealIdeas[index].category;
     const totalCarbs = mealIdeaNutrition(mealIdeas[index], index);
+    const calorieInfo = mealIdeaCalories({ingredients:getMealIdeaIngredients(index)});
+    const totalCalories = calorieInfo.complete ? Math.round(calorieInfo.total) : null;
     const existing = appPreferences.recipeSaving === "automatic" ? savedRecipes.find(recipe => recipe.autoIdeaIndex === index) : null;
     const recipeRecord = {
         ...(existing || {}),
@@ -7417,6 +7423,7 @@ function saveMealIdeaRecipe(index) {
         name,
         ingredients: getMealIdeaIngredients(index).map(item => ({...item})),
         totalCarbs,
+        totalCalories,
         servings,
         portion,
         category,
@@ -8025,9 +8032,11 @@ function renderSavedRecipeIdeaCards(categoryFilter = "All") {
 
             const detailsOpen = openIdeaDetailsIndex === id;
             const servingCarbs = plate / servings;
-            const servingCalories = recipe.totalCalories == null || !Number.isFinite(Number(recipe.totalCalories))
-                ? null
-                : Math.round(Number(recipe.totalCalories) / servings);
+            const recipeCalorieInfo = mealIdeaCalories({ingredients});
+            const recipeTotalCalories = recipe.totalCalories != null && Number.isFinite(Number(recipe.totalCalories))
+                ? Number(recipe.totalCalories)
+                : (recipeCalorieInfo.complete ? recipeCalorieInfo.total : null);
+            const servingCalories = recipeTotalCalories == null ? null : Math.round(recipeTotalCalories / servings);
             const targetIdea = Number.isInteger(recipe.autoIdeaIndex) ? mealIdeas[recipe.autoIdeaIndex] : null;
             const target = getMealIdeaTarget({
                 category: recipe.category || targetIdea?.category || "Dinner"

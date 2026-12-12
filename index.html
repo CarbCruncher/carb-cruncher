@@ -1642,7 +1642,8 @@ const foods = [
             { label: "1/2 cup sliced apple", amount: 0.5, carbs: 7.5, calories: 29 },
             { label: "1/3 cup sliced apple", amount: 1 / 3, carbs: 5, calories: 19 },
             { label: "1/4 cup sliced apple", amount: 0.25, carbs: 3.75, calories: 14 },
-            { label: "1/2 medium apple", amount: 0.5, carbs: 12.5, calories: 48 }
+            { label: "1/2 medium apple", amount: 0.5, carbs: 12.5, calories: 48 },
+            { label: "1 slice (about 1/8 medium apple)", amount: 0.125, carbs: 3.1, calories: 12 }
         ]
     },
 
@@ -1660,7 +1661,8 @@ const foods = [
             { label: "1/2 cup sliced banana", amount: 0.5, carbs: 17, calories: 67 },
             { label: "1/3 cup sliced banana", amount: 1 / 3, carbs: 11.3, calories: 45 },
             { label: "1/4 cup sliced banana", amount: 0.25, carbs: 8.5, calories: 34 },
-            { label: "1/2 medium banana", amount: 0.5, carbs: 13.5, calories: 53 }
+            { label: "1/2 medium banana", amount: 0.5, carbs: 13.5, calories: 53 },
+            { label: "1 slice (about 1/12 medium banana)", amount: 1 / 12, carbs: 2.3, calories: 9 }
         ]
     },
 
@@ -1963,8 +1965,8 @@ const foods = [
     { name: "Cabbage", serving: "1 cup shredded", carbs: 5, calories: 22, calorieSource: "USDA FoodData Central, raw green cabbage", category: "Vegetables", carbsPerOunce: 1.4, servingOptions: [{label:"1 cup shredded",amount:1,carbs:5,calories:22},{label:"1/2 cup shredded",amount:0.5,carbs:2.5,calories:11},{label:"1/2 head",amount:0.5,carbs:22}] },
     { name: "Cauliflower", serving: "1 cup chopped", carbs: 5, calories: 27, calorieSource: "USDA FoodData Central, SR Legacy, FDC 169986; raw cauliflower", category: "Vegetables", carbsPerOunce: 1.4, servingOptions: [{label:"1 cup chopped",amount:1,carbs:5,calories:27},{label:"1/2 cup chopped",amount:0.5,carbs:2.5,calories:14},{label:"1 head",amount:1,carbs:29}] },
     { name: "Zucchini", serving: "1 medium zucchini", carbs: 6, calories: 33, calorieSource: "USDA FoodData Central, raw zucchini with skin", category: "Vegetables", carbsPerOunce: 1.1, servingOptions: [{label:"1 medium zucchini",amount:1,carbs:6,calories:33},{label:"1 cup sliced",amount:1,carbs:4,calories:19},{label:"1/2 cup sliced",amount:0.5,carbs:2,calories:10}] },
-    { name: "Avocado", serving: "1/2 medium avocado", carbs: 6, calories: 120, calorieSource: "USDA FoodData Central, raw avocado", category: "Fruit", carbsPerOunce: 1.1, servingOptions: [{label:"1/2 medium avocado",amount:0.5,carbs:6,calories:120},{label:"1 medium avocado",amount:1,carbs:12,calories:240},{label:"1/2 cup sliced",amount:0.5,carbs:6}] },
-    { name: "Orange", serving: "1 medium orange", carbs: 15, calories: 62, calorieSource: "USDA FoodData Central, SR Legacy, FDC 169097", category: "Fruit", carbsPerOunce: 3.5, servingOptions: [{label:"1 medium orange",amount:1,carbs:15,calories:62},{label:"1/2 orange",amount:0.5,carbs:7.5,calories:31},{label:"1 cup sections",amount:1,carbs:21,calories:85}] },
+    { name: "Avocado", serving: "1/2 medium avocado", carbs: 6, calories: 120, calorieSource: "USDA FoodData Central, raw avocado", category: "Fruit", carbsPerOunce: 1.1, servingOptions: [{label:"1/2 medium avocado",amount:0.5,carbs:6,calories:120},{label:"1 medium avocado",amount:1,carbs:12,calories:240},{label:"1/2 cup sliced",amount:0.5,carbs:6},{label:"1 slice (about 1/8 cup)",amount:0.125,carbs:1.5,calories:30}] },
+    { name: "Orange", serving: "1 medium orange", carbs: 15, calories: 62, calorieSource: "USDA FoodData Central, SR Legacy, FDC 169097", category: "Fruit", carbsPerOunce: 3.5, servingOptions: [{label:"1 medium orange",amount:1,carbs:15,calories:62},{label:"1/2 orange",amount:0.5,carbs:7.5,calories:31},{label:"1 cup sections",amount:1,carbs:21,calories:85},{label:"1 slice (about 1/8 medium orange)",amount:0.125,carbs:1.9,calories:8}] },
     { name: "Grapes", serving: "1 cup", carbs: 27, calories: 104, calorieSource: "USDA FoodData Central, SR Legacy, FDC 174683", category: "Fruit", carbsPerOunce: 4.8, servingOptions: [{label:"1 cup",amount:1,carbs:27,calories:104},{label:"1/2 cup",amount:0.5,carbs:13.5,calories:52},{label:"1 handful (about 1/2 cup)",amount:0.5,carbs:13.5,calories:52}] },
     { name: "Blueberries", serving: "1 cup", carbs: 21, calories: 84, calorieSource: "USDA FoodData Central, SR Legacy, FDC 171711", category: "Fruit", carbsPerOunce: 4.2, servingOptions: [{label:"1 cup",amount:1,carbs:21,calories:84},{label:"1/2 cup",amount:0.5,carbs:10.5,calories:42},{label:"1/3 cup",amount:1/3,carbs:7,calories:28},{label:"1/4 cup",amount:0.25,carbs:5.3,calories:21}] },
     { name: "Orange Juice", serving: "1 cup", carbs: 26,
@@ -2148,19 +2150,19 @@ const foods = [
         calorieSource: "Reference nutrition value; rounded household-serving estimate", category: "Vegetables", servingOptions: [{label:"1 cup chopped",amount:1,carbs:3},{label:"1 stalk",amount:0.25,carbs:0.8},{label:"2 stalks",amount:0.5,carbs:1.5}] },
     { name: "Pears", serving: "1 medium pear", carbs: 27,
         calories: 101,
-        calorieSource: "Reference nutrition value; rounded household-serving estimate", category: "Fruit", servingOptions: [{label:"1 medium pear",amount:1,carbs:27},{label:"1/2 pear",amount:0.5,carbs:13.5}] },
+        calorieSource: "Reference nutrition value; rounded household-serving estimate", category: "Fruit", servingOptions: [{label:"1 medium pear",amount:1,carbs:27},{label:"1/2 pear",amount:0.5,carbs:13.5},{label:"1 slice (about 1/8 medium pear)",amount:0.125,carbs:3.4,calories:12.6}] },
     { name: "Peaches", serving: "1 medium peach", carbs: 15,
         calories: 59,
-        calorieSource: "Reference nutrition value; rounded household-serving estimate", category: "Fruit", servingOptions: [{label:"1 medium peach",amount:1,carbs:15},{label:"1/2 peach",amount:0.5,carbs:7.5},{label:"1 cup sliced",amount:1,carbs:15}] },
+        calorieSource: "Reference nutrition value; rounded household-serving estimate", category: "Fruit", servingOptions: [{label:"1 medium peach",amount:1,carbs:15},{label:"1/2 peach",amount:0.5,carbs:7.5},{label:"1 cup sliced",amount:1,carbs:15},{label:"1 slice (about 1/8 medium peach)",amount:0.125,carbs:1.9,calories:7.4}] },
     { name: "Pineapple", serving: "1 cup chunks", carbs: 22,
         calories: 82,
-        calorieSource: "Reference nutrition value; rounded household-serving estimate", category: "Fruit", servingOptions: [{label:"1 cup chunks",amount:1,carbs:22},{label:"1/2 cup chunks",amount:0.5,carbs:11},{label:"1 can ring",amount:0.5,carbs:10}] },
+        calorieSource: "Reference nutrition value; rounded household-serving estimate", category: "Fruit", servingOptions: [{label:"1 cup chunks",amount:1,carbs:22},{label:"1/2 cup chunks",amount:0.5,carbs:11},{label:"1 can ring",amount:0.5,carbs:10},{label:"1 slice (about 1/2 cup)",amount:0.5,carbs:10,calories:41}] },
     { name: "Watermelon", serving: "1 cup diced", carbs: 11,
         calories: 46,
-        calorieSource: "Reference nutrition value; rounded household-serving estimate", category: "Fruit", servingOptions: [{label:"1 cup diced",amount:1,carbs:11},{label:"1/2 cup diced",amount:0.5,carbs:5.5},{label:"1 wedge",amount:1,carbs:18}] },
+        calorieSource: "Reference nutrition value; rounded household-serving estimate", category: "Fruit", servingOptions: [{label:"1 cup diced",amount:1,carbs:11},{label:"1/2 cup diced",amount:0.5,carbs:5.5},{label:"1 wedge",amount:1,carbs:18,calories:75},{label:"1 slice (about 1 wedge)",amount:1,carbs:18,calories:75}] },
     { name: "Mango", serving: "1/2 cup sliced", carbs: 13,
         calories: 99,
-        calorieSource: "Reference nutrition value; rounded household-serving estimate", category: "Fruit", servingOptions: [{label:"1/2 cup sliced",amount:0.5,carbs:13},{label:"1 cup sliced",amount:1,carbs:25},{label:"1/2 mango",amount:0.5,carbs:25}] },
+        calorieSource: "Reference nutrition value; rounded household-serving estimate", category: "Fruit", servingOptions: [{label:"1/2 cup sliced",amount:0.5,carbs:13},{label:"1 cup sliced",amount:1,carbs:25},{label:"1/2 mango",amount:0.5,carbs:25},{label:"1 slice (about 1/8 cup)",amount:0.125,carbs:3.1,calories:24.8}] },
     { name: "Chicken Thigh", serving: "1 thigh", carbs: 0,
         calories: 179,
         calorieSource: "Reference nutrition value; rounded household-serving estimate", category: "Protein", servingOptions: [{label:"1 thigh",amount:1,carbs:0},{label:"1/2 thigh",amount:0.5,carbs:0},{label:"4 oz cooked (weight)",amount:4,carbs:0},{label:"1 lb package (raw weight)",amount:1,carbs:0}] },
@@ -2513,19 +2515,19 @@ const foods = [
         calorieSource: "Reference nutrition value; rounded household-serving estimate", category: "Fruit", servingOptions: [{label:"1 cup (144 g)",amount:1,carbs:13.8},{label:"1/2 cup (72 g)",amount:0.5,carbs:6.9},{label:"2 cups (288 g)",amount:2,carbs:27.7}] },
     { name: "Kiwifruit, green", serving: "1 fruit (69 g)", carbs: 10.1,
         calories: 42,
-        calorieSource: "Reference nutrition value; rounded household-serving estimate", category: "Fruit", servingOptions: [{label:"1 fruit (69 g)",amount:1,carbs:10.1},{label:"1/2 fruit (34.5 g)",amount:0.5,carbs:5.1},{label:"1 NLEA serving (148 g)",amount:148/69,carbs:21.8},{label:"1 cup sliced (180 g)",amount:180/69,carbs:26.5}] },
+        calorieSource: "Reference nutrition value; rounded household-serving estimate", category: "Fruit", servingOptions: [{label:"1 fruit (69 g)",amount:1,carbs:10.1},{label:"1/2 fruit (34.5 g)",amount:0.5,carbs:5.1},{label:"1 NLEA serving (148 g)",amount:148/69,carbs:21.8},{label:"1 cup sliced (180 g)",amount:180/69,carbs:26.5},{label:"1 slice (about 1/6 fruit)",amount:1/6,carbs:1.7,calories:7}] },
     { name: "Cherries, sweet", serving: "1 cup, without pits (154 g)", carbs: 24.6,
         calories: 87,
         calorieSource: "Reference nutrition value; rounded household-serving estimate", category: "Fruit", servingOptions: [{label:"1 cup, without pits (154 g)",amount:1,carbs:24.6},{label:"1 cherry (8.2 g)",amount:8.2/154,carbs:1.3},{label:"1 NLEA serving (140 g)",amount:140/154,carbs:22.4},{label:"1 cup with pits, yields (138 g)",amount:138/154,carbs:22.1}] },
     { name: "Grapefruit, white, California", serving: "1/2 fruit (118 g)", carbs: 10.7,
         calories: 78,
-        calorieSource: "Reference nutrition value; rounded household-serving estimate", category: "Fruit", servingOptions: [{label:"1/2 fruit (118 g)",amount:1,carbs:10.7},{label:"1 cup sections, with juice (230 g)",amount:230/118,carbs:20.9},{label:"1 fruit (236 g)",amount:2,carbs:21.5}] },
+        calorieSource: "Reference nutrition value; rounded household-serving estimate", category: "Fruit", servingOptions: [{label:"1/2 fruit (118 g)",amount:1,carbs:10.7},{label:"1 cup sections, with juice (230 g)",amount:230/118,carbs:20.9},{label:"1 fruit (236 g)",amount:2,carbs:21.5},{label:"1 slice (about 1/8 grapefruit)",amount:0.25,carbs:2.7,calories:19.5}] },
     { name: "Cantaloupe", serving: "1 cup, diced (156 g)", carbs: 12.7,
         calories: 54,
         calorieSource: "Reference nutrition value; rounded household-serving estimate", category: "Fruit", servingOptions: [{label:"1 cup, diced (156 g)",amount:1,carbs:12.7},{label:"1/2 cup, diced (78 g)",amount:0.5,carbs:6.4},{label:"1 medium wedge (69 g)",amount:69/156,carbs:5.6},{label:"10 cantaloupe balls (138 g)",amount:138/156,carbs:11.3}] },
     { name: "Plums", serving: "1 fruit (66 g)", carbs: 7.5,
         calories: 30,
-        calorieSource: "Reference nutrition value; rounded household-serving estimate", category: "Fruit", servingOptions: [{label:"1 fruit (66 g)",amount:1,carbs:7.5},{label:"1/2 fruit (33 g)",amount:0.5,carbs:3.8},{label:"1 cup, sliced (165 g)",amount:165/66,carbs:18.8},{label:"1 NLEA serving (151 g)",amount:151/66,carbs:17.2}] },
+        calorieSource: "Reference nutrition value; rounded household-serving estimate", category: "Fruit", servingOptions: [{label:"1 fruit (66 g)",amount:1,carbs:7.5},{label:"1/2 fruit (33 g)",amount:0.5,carbs:3.8},{label:"1 cup, sliced (165 g)",amount:165/66,carbs:18.8},{label:"1 NLEA serving (151 g)",amount:151/66,carbs:17.2},{label:"1 slice (about 1/8 fruit)",amount:0.125,carbs:0.9,calories:3.8}] },
     { name: "Raisins, dark, seedless", serving: "1 oz (28.35 g)", carbs: 22.5,
         calories: 129,
         calorieSource: "Reference nutrition value; rounded household-serving estimate", category: "Fruit", servingOptions: [{label:"1 oz (28.35 g)",amount:1,carbs:22.5},{label:"1 miniature box (14 g)",amount:14/28.35,carbs:11.1},{label:"1 small box (43 g)",amount:43/28.35,carbs:34.1},{label:"1 cup, not packed (145 g)",amount:145/28.35,carbs:115.0}] },
@@ -2534,10 +2536,10 @@ const foods = [
         calorieSource: "Reference nutrition value; rounded household-serving estimate", category: "Fruit", servingOptions: [{label:"1 cup (244 g)",amount:1,carbs:27.6},{label:"1/2 cup (122 g)",amount:0.5,carbs:13.8},{label:"1/4 cup (61 g)",amount:0.25,carbs:6.9}] },
     { name: "Pears, canned, juice pack, solids and liquids", serving: "1/2 pear with liquid (76 g)", carbs: 9.8,
         calories: 60,
-        calorieSource: "Reference nutrition value; rounded household-serving estimate", category: "Fruit", servingOptions: [{label:"1/2 pear with liquid (76 g)",amount:1,carbs:9.8},{label:"1/2 cup halves (124 g)",amount:124/76,carbs:16.0},{label:"1 cup halves (248 g)",amount:248/76,carbs:32.0},{label:"2 halves with liquid (152 g)",amount:2,carbs:19.6}] },
+        calorieSource: "Reference nutrition value; rounded household-serving estimate", category: "Fruit", servingOptions: [{label:"1/2 pear with liquid (76 g)",amount:1,carbs:9.8},{label:"1/2 cup halves (124 g)",amount:124/76,carbs:16.0},{label:"1 cup halves (248 g)",amount:248/76,carbs:32.0},{label:"2 halves with liquid (152 g)",amount:2,carbs:19.6},{label:"1 slice (about 1/8 cup)",amount:0.4,carbs:4.0,calories:24.5}] },
     { name: "Peaches, canned, light syrup pack, solids and liquids", serving: "1 half with liquid (98 g)", carbs: 14.3,
         calories: 96,
-        calorieSource: "Reference nutrition value; rounded household-serving estimate", category: "Fruit", servingOptions: [{label:"1 half with liquid (98 g)",amount:1,carbs:14.3},{label:"1/2 cup halves or slices (125.5 g)",amount:125.5/98,carbs:18.3},{label:"1 cup halves or slices (251 g)",amount:251/98,carbs:36.6},{label:"2 cups halves or slices (502 g)",amount:502/98,carbs:73.3}] },
+        calorieSource: "Reference nutrition value; rounded household-serving estimate", category: "Fruit", servingOptions: [{label:"1 half with liquid (98 g)",amount:1,carbs:14.3},{label:"1/2 cup halves or slices (125.5 g)",amount:125.5/98,carbs:18.3},{label:"1 cup halves or slices (251 g)",amount:251/98,carbs:36.6},{label:"2 cups halves or slices (502 g)",amount:502/98,carbs:73.3},{label:"1 slice (about 1/8 cup)",amount:0.32,carbs:4.6,calories:30.8}] },
     { name: "Cranberry Sauce, canned, sweetened", serving: "1 slice (57 g)", carbs: 23.0,
         calories: 418,
         calorieSource: "Reference nutrition value; rounded household-serving estimate", category: "Fruit", servingOptions: [{label:"1 slice (57 g)",amount:1,carbs:23.0},{label:"1/2 slice (28.5 g)",amount:0.5,carbs:11.5},{label:"1/2 cup (138.5 g)",amount:138.5/57,carbs:56.0},{label:"1 cup (277 g)",amount:277/57,carbs:111.9}] },
@@ -4933,14 +4935,14 @@ function createLookupCard(food) {
             <div style="margin-top:16px;padding-top:14px;border-top:1px solid #D9E1D1;">
                 <div style="display:flex;gap:12px;flex-wrap:wrap;">
                     <label style="display:block;flex:1;min-width:110px;color:#687064;font-size:13px;font-weight:700;">
-                        Number
-                        <select aria-label="Quantity" onchange="setLookupQuantity('${escapeQuotes(food.name)}', this.value)" style="display:block;width:100%;margin-top:7px;padding:12px;border:2px solid #B8C9A5;border-radius:16px;background:white;color:#294A1D;font-family:Nunito,sans-serif;font-weight:800;font-size:15px;">
+                        Amount
+                        <select aria-label="Amount" onchange="setLookupQuantity('${escapeQuotes(food.name)}', this.value)" style="display:block;width:100%;margin-top:7px;padding:12px;border:2px solid #B8C9A5;border-radius:16px;background:white;color:#294A1D;font-family:Nunito,sans-serif;font-weight:800;font-size:15px;">
                             ${Array.from({ length: 11 }, (_, index) => `<option value="${index}" ${index === wholeQuantity ? "selected" : ""}>${index}</option>`).join("")}
                         </select>
                     </label>
                     <label style="display:block;flex:1;min-width:110px;color:#687064;font-size:13px;font-weight:700;">
-                        Fraction
-                        <select aria-label="Fraction" onchange="setLookupFraction('${escapeQuotes(food.name)}', this.value)" style="display:block;width:100%;margin-top:7px;padding:12px;border:2px solid #B8C9A5;border-radius:16px;background:white;color:#294A1D;font-family:Nunito,sans-serif;font-weight:800;font-size:15px;">
+                        Portion
+                        <select aria-label="Portion" onchange="setLookupFraction('${escapeQuotes(food.name)}', this.value)" style="display:block;width:100%;margin-top:7px;padding:12px;border:2px solid #B8C9A5;border-radius:16px;background:white;color:#294A1D;font-family:Nunito,sans-serif;font-weight:800;font-size:15px;">
                             ${lookupFractionOptions.map(option => `<option value="${option.value}" ${Math.abs(option.value - fractionalQuantity) < 0.000001 ? "selected" : ""} ${wholeQuantity === 10 && option.value > 0 ? "disabled" : ""}>${option.label}</option>`).join("")}
                         </select>
                     </label>
@@ -7076,7 +7078,7 @@ function renderMeal() {
                 max="100"
                 step="1"
                 value="${Math.floor(quantity)}"
-                aria-label="Whole quantity"
+                aria-label="Whole amount"
                 onchange="setMealQuantityParts(${index})"
                 style="
                     width: 100%;
@@ -7096,7 +7098,7 @@ function renderMeal() {
 
             <select
                 id="mealQuantityFraction-${index}"
-                aria-label="Quantity fraction"
+                aria-label="Portion"
                 onchange="setMealQuantityParts(${index})"
                 style="
                     width: 100%;
@@ -7142,14 +7144,14 @@ function renderMeal() {
                 max="100"
                 step="1"
                 value="${Math.floor(quantity)}"
-                aria-label="Whole quantity"
+                aria-label="Whole amount"
                 onchange="setMealQuantityParts(${index})"
                 style="width:100%;min-width:0;box-sizing:border-box;padding:9px 2px;border:2px solid #B8C9A5;border-radius:12px;background:white;color:#294A1D;font-family:Nunito,sans-serif;font-weight:800;font-size:14px;text-align:center;"
             >
 
             <select
                 id="mealQuantityFraction-${index}"
-                aria-label="Quantity fraction"
+                aria-label="Portion"
                 onchange="setMealQuantityParts(${index})"
                 style="width:100%;min-width:0;box-sizing:border-box;padding:9px 4px;border:2px solid #B8C9A5;border-radius:12px;background:white;color:#294A1D;font-family:Nunito,sans-serif;font-weight:800;font-size:14px;"
             >
@@ -7558,7 +7560,7 @@ function renderQuantityPartsControls(quantity, wholeId, fractionId, changeHandle
     return `
         <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin-top:8px;">
             <label style="display:block;color:#294A1D;font-size:12px;font-weight:800;">
-                Number
+                Amount
                 <input
                     id="${wholeId}"
                     type="number"
@@ -7566,16 +7568,16 @@ function renderQuantityPartsControls(quantity, wholeId, fractionId, changeHandle
                     max="100"
                     step="1"
                     value="${whole}"
-                    aria-label="Whole number quantity"
+                    aria-label="Whole amount"
                     onchange="${changeHandler}"
                     style="box-sizing:border-box;width:100%;margin-top:4px;padding:9px 6px;border:2px solid #B8C9A5;border-radius:12px;background:white;color:#294A1D;font:800 14px Nunito,sans-serif;text-align:center;"
                 >
             </label>
             <label style="display:block;color:#294A1D;font-size:12px;font-weight:800;">
-                Fraction
+                Portion
                 <select
                     id="${fractionId}"
-                    aria-label="Quantity fraction"
+                    aria-label="Portion"
                     onchange="${changeHandler}"
                     style="box-sizing:border-box;width:100%;margin-top:4px;padding:9px 4px;border:2px solid #B8C9A5;border-radius:12px;background:white;color:#294A1D;font:800 14px Nunito,sans-serif;"
                 >${fractionOptions.join("")}</select>

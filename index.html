@@ -5677,10 +5677,6 @@ function openBuildMeal(clearExisting = true) {
 
             ${brandedFoodFormHTML()}
 
-            <p style="color:#687064;font-size:13px;line-height:1.5;margin:0 0 14px;">
-                Generic carb and calorie amounts are estimates. A value of 0 g may still include a small amount of carbs, and calories may be unavailable for some foods. Check the package label when available.
-            </p>
-
             <div id="mealList"></div>
             <div id="mealTotal"></div>
             <div id="mealActions"></div>
@@ -6866,6 +6862,10 @@ function renderMeal() {
     const plateCarbs = meal.reduce((sum, item) => sum + (isDrinkMealItem(item) ? 0 : Number(item.carbsPerServing ?? item.carbs ?? 0) * Number(item.quantity || 1)), 0);
     const hasFoods = meal.some(item => !isDrinkMealItem(item));
 
+    list.style.backgroundColor = meal.length ? "#E4EBDD" : "";
+    list.style.borderRadius = meal.length ? "18px" : "";
+    list.style.padding = meal.length ? "8px 16px" : "";
+    list.style.marginTop = meal.length ? "14px" : "";
 
     if (meal.length === 0) {
 
@@ -7188,6 +7188,9 @@ function renderMeal() {
                 ${caloriesComplete ? "Calories for all items, including drinks." : "Incomplete calorie total — this is the recorded subtotal."}
             </p>
             <p style="color:#F2F4EC;font-size:11px;line-height:1.4;margin:5px 0 0;opacity:.9;text-align:center;">Calorie values are rounded references. Packaged foods may vary; use the package label when available.</p>
+            <p style="color:#F2F4EC;font-size:12px;line-height:1.45;margin:8px 0 0;text-align:center;">
+                Carb and calorie amounts are estimates. A displayed 0 g carbs may still contain a small amount, and calories may be unavailable for some foods. Check the package label when available.
+            </p>
             ${hasFoods ? `
                 <div style="border-top:1px solid rgba(255,255,255,.28);margin-top:14px;padding-top:12px;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;">
                     <div>

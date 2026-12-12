@@ -7484,17 +7484,60 @@ function getFoodDiaryDateTimeInput(value) {
         .slice(0, 16);
 }
 
+function getFoodDiaryEditorState(item) {
+    const food = foods.find(entry => entry.name === item.food);
+    const portion = String(item.portion || "").trim();
+    const quantityMatch = portion.match(/^(\d+(?:\.\d+)?)\s*[×x]\s*(.*?)\s*$/i);
+    const quantity = quantityMatch ? Number(quantityMatch[1]) : 1;
+    const servingLabel = quantityMatch ? quantityMatch[2] : portion;
+    const serving = food && getLookupServingUnits(food).find(unit =>
+        unit.mealLabel === servingLabel ||
+        unit.label === servingLabel ||
+        unit.sourceLabel === servingLabel
+    );
+
+    return food && serving && quantity > 0
+        ? { mode: "food", food, serving, quantity, portion }
+        : { mode: "custom", food: null, serving: null, quantity: 1, portion };
+}
+
 function renderFoodDiaryEditItem(item) {
+    const state = getFoodDiaryEditorState(item);
+    const knownFood = foods.find(entry => entry.name === item.food);
+    const units = state.food ? getLookupServingUnits(state.food) : [];
     const calories = getFoodDiaryItemCalories(item);
+    const editorId = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    const wholeId = `foodDiaryQuantityWhole-${editorId}`;
+    const fractionId = `foodDiaryQuantityFraction-${editorId}`;
+    const servingOptions = units.map(unit => `
+        <option value="${escapeHTML(unit.key)}" ${unit.key === state.serving?.key ? "selected" : ""}>
+            ${escapeHTML(unit.label)} · ${formatCarbs(Number(unit.carbs) || 0)}g
+        </option>
+    `).join("");
 
     return `
-        <div data-diary-item style="background:white;border:1px solid #D9E1D1;border-radius:12px;padding:12px;margin-top:10px;">
+        <div data-diary-item data-mode="${state.mode}" data-quantity-whole-id="${wholeId}" data-quantity-fraction-id="${fractionId}" style="background:white;border:1px solid #D9E1D1;border-radius:12px;padding:12px;margin-top:10px;">
             <label style="display:block;color:#294A1D;font-size:13px;font-weight:800;">Food
-                <input data-field="food" value="${escapeHTML(item.food || "")}" required style="display:block;box-sizing:border-box;width:100%;margin-top:4px;padding:9px;border:1px solid #C8D3C0;border-radius:8px;font:inherit;">
+                <input data-field="food" list="foodDiaryFoodOptions" value="${escapeHTML(item.food || "")}" required oninput="this.setCustomValidity('')" onchange="updateFoodDiaryEditorFood(this)" placeholder="Search foods or enter a custom item" style="display:block;box-sizing:border-box;width:100%;margin-top:4px;padding:9px;border:1px solid #C8D3C0;border-radius:8px;font:inherit;">
             </label>
-            <label style="display:block;color:#294A1D;font-size:13px;font-weight:800;margin-top:9px;">Portion
-                <input data-field="portion" value="${escapeHTML(item.portion || "")}" required style="display:block;box-sizing:border-box;width:100%;margin-top:4px;padding:9px;border:1px solid #C8D3C0;border-radius:8px;font:inherit;">
-            </label>
+            <div data-standard-controls style="display:${state.mode === "food" ? "block" : "none"};">
+                <label style="display:block;color:#294A1D;font-size:13px;font-weight:800;margin-top:9px;">Serving size
+                    <select data-field="serving" onchange="updateFoodDiaryEditorServing(this)" style="display:block;box-sizing:border-box;width:100%;margin-top:4px;padding:9px;border:1px solid #C8D3C0;border-radius:8px;font:inherit;">${servingOptions}</select>
+                </label>
+                ${renderQuantityPartsControls(
+                    state.quantity,
+                    wholeId,
+                    fractionId,
+                    "updateFoodDiaryEditorAmount(this)"
+                )}
+                <input data-field="portion" type="hidden" value="${escapeHTML(state.portion)}">
+            </div>
+            <div data-custom-controls style="display:${state.mode === "custom" ? "block" : "none"};">
+                <label style="display:block;color:#294A1D;font-size:13px;font-weight:800;margin-top:9px;">Portion
+                    <input data-field="custom-portion" value="${escapeHTML(state.portion)}" required style="display:block;box-sizing:border-box;width:100%;margin-top:4px;padding:9px;border:1px solid #C8D3C0;border-radius:8px;font:inherit;">
+                </label>
+                ${knownFood ? `<button type="button" onclick="useFoodDiaryServingOptions(this)" style="border:1px solid #C8D3C0;background:white;color:#294A1D;border-radius:8px;padding:7px 10px;font-weight:800;margin-top:9px;cursor:pointer;">Use food serving options</button>` : ""}
+            </div>
             <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:9px;margin-top:9px;">
                 <label style="color:#294A1D;font-size:13px;font-weight:800;">Estimated carbs (g)
                     <input data-field="carbs" type="number" min="0" step="0.1" value="${item.carbs == null ? "" : escapeHTML(item.carbs)}" required style="display:block;box-sizing:border-box;width:100%;margin-top:4px;padding:9px;border:1px solid #C8D3C0;border-radius:8px;font:inherit;">
@@ -7506,6 +7549,110 @@ function renderFoodDiaryEditItem(item) {
             <button type="button" onclick="removeFoodDiaryItem(this)" style="border:0;background:#F2E8E0;color:#7A4637;border-radius:8px;padding:7px 10px;font-weight:800;margin-top:10px;cursor:pointer;">Remove item</button>
         </div>
     `;
+}
+
+function updateFoodDiaryEditorFood(input) {
+    const row = input.closest("[data-diary-item]");
+    if (!row) return;
+
+    const food = foods.find(entry =>
+        entry.name.toLowerCase() === input.value.trim().toLowerCase()
+    );
+    if (!food) {
+        if (row.dataset.mode !== "custom") {
+            const portion = row.querySelector('[data-field="portion"]')?.value || "";
+            row.querySelector('[data-field="custom-portion"]').value = portion;
+            row.querySelector('[data-field="carbs"]').value = "";
+            row.querySelector('[data-field="calories"]').value = "";
+        }
+        row.dataset.mode = "custom";
+        row.querySelector("[data-standard-controls]").style.display = "none";
+        row.querySelector("[data-custom-controls]").style.display = "block";
+        return;
+    }
+
+    const wasCustom = row.dataset.mode === "custom";
+    const units = getLookupServingUnits(food);
+    if (!units.length) return;
+    const servingSelect = row.querySelector('[data-field="serving"]');
+    const previousServing = units.find(unit => unit.key === servingSelect.value);
+    const serving = (!wasCustom && previousServing)
+        ? previousServing
+        : units.find(unit => unit.key === getDefaultLookupUnitKey(food, units)) || units[0];
+    const quantity = wasCustom
+        ? 1
+        : readQuantityParts(row.dataset.quantityWholeId, row.dataset.quantityFractionId) || 1;
+
+    servingSelect.innerHTML = units.map(unit => `
+        <option value="${escapeHTML(unit.key)}" ${unit.key === serving.key ? "selected" : ""}>
+            ${escapeHTML(unit.label)} · ${formatCarbs(Number(unit.carbs) || 0)}g
+        </option>
+    `).join("");
+    if (wasCustom) {
+        const wholeInput = document.getElementById(row.dataset.quantityWholeId);
+        const fractionInput = document.getElementById(row.dataset.quantityFractionId);
+        if (wholeInput) wholeInput.value = "1";
+        if (fractionInput) fractionInput.value = "0";
+    } else {
+        const wholeInput = document.getElementById(row.dataset.quantityWholeId);
+        const fractionInput = document.getElementById(row.dataset.quantityFractionId);
+        const whole = Math.floor(quantity);
+        const remainder = quantity - whole;
+        const fractionOption = lookupFractionOptions.find(option =>
+            option.value > 0 && Math.abs(option.value - remainder) < 0.000001
+        );
+        if (wholeInput) wholeInput.value = String(whole);
+        if (fractionInput) {
+            if (remainder < 0.000001) {
+                fractionInput.value = "0";
+            } else if (fractionOption) {
+                fractionInput.value = String(fractionOption.value);
+            } else {
+                const customOption = [...fractionInput.options].find(option =>
+                    Math.abs(Number(option.value) - remainder) < 0.000001
+                );
+                if (!customOption) {
+                    fractionInput.add(new Option(String(remainder), String(remainder)));
+                }
+                fractionInput.value = String(remainder);
+            }
+        }
+    }
+
+    row.dataset.mode = "food";
+    row.querySelector("[data-standard-controls]").style.display = "block";
+    row.querySelector("[data-custom-controls]").style.display = "none";
+    updateFoodDiaryEditorAmount(input);
+}
+
+function useFoodDiaryServingOptions(button) {
+    const input = button.closest("[data-diary-item]")?.querySelector('[data-field="food"]');
+    if (input) updateFoodDiaryEditorFood(input);
+}
+
+function updateFoodDiaryEditorServing(select) {
+    updateFoodDiaryEditorAmount(select);
+}
+
+function updateFoodDiaryEditorAmount(control) {
+    const row = control.closest("[data-diary-item]");
+    const foodName = row?.querySelector('[data-field="food"]')?.value.trim();
+    const food = foods.find(entry => entry.name === foodName);
+    const unitKey = row?.querySelector('[data-field="serving"]')?.value;
+    const serving = food && getLookupServingUnits(food).find(unit => unit.key === unitKey);
+    const quantity = row && readQuantityParts(
+        row.dataset.quantityWholeId,
+        row.dataset.quantityFractionId
+    );
+    if (!row || !food || !serving || quantity == null) return;
+
+    const portion = `${quantity} × ${serving.mealLabel}`;
+    row.querySelector('[data-field="portion"]').value = portion;
+    row.querySelector('[data-field="carbs"]').value =
+        String(Number((Number(serving.carbs) * quantity).toFixed(2)));
+    row.querySelector('[data-field="calories"]').value = serving.calories == null
+        ? ""
+        : String(Math.round(Number(serving.calories) * quantity));
 }
 
 function renderFoodDiaryEntry(entry, entryIndex, dateInfo) {
@@ -7552,7 +7699,13 @@ function renderFoodDiaryEntry(entry, entryIndex, dateInfo) {
                 <div id="foodDiaryItems-${entryIndex}">
                     ${items.map(item => renderFoodDiaryEditItem(item)).join("")}
                 </div>
-                <button type="button" onclick="addFoodDiaryItem(${entryIndex})" style="border:1px solid #C8D3C0;background:white;color:#294A1D;border-radius:8px;padding:8px 10px;font-weight:800;margin-top:10px;cursor:pointer;">Add food</button>
+                <label for="foodDiaryAddSearch-${entryIndex}" style="display:block;margin:14px 0 6px;color:#294A1D;font-size:13px;font-weight:800;">Search foods to add</label>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                    <input id="foodDiaryAddSearch-${entryIndex}" type="search" list="foodDiaryFoodOptions" placeholder="Start typing a food" oninput="this.setCustomValidity('')" style="flex:1;min-width:160px;padding:10px;border:1px solid #C8D3C0;border-radius:10px;font:inherit;">
+                    <button type="button" onclick="addFoodDiaryItem(${entryIndex})" style="border:0;background:#3F6F2A;color:white;border-radius:11px;padding:10px 13px;font-weight:800;">Add food</button>
+                    <button type="button" onclick="addFoodDiaryCustomItem(${entryIndex})" style="border:1px solid #C8D3C0;background:white;color:#294A1D;border-radius:11px;padding:10px 13px;font-weight:800;">Add custom item</button>
+                </div>
+                <p style="margin:6px 0;color:#687064;font-size:12px;">Choose a food to set its serving and amount, or add a custom food or recipe.</p>
                 <p id="foodDiaryEditStatus-${entryIndex}" role="status" aria-live="polite" style="color:#7A4637;font-size:13px;margin:8px 0 0;"></p>
                 <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">
                     <button type="button" onclick="saveFoodDiaryEntryEdits(${entryIndex})" style="border:0;background:#3F6F2A;color:white;border-radius:9px;padding:9px 12px;font-weight:800;cursor:pointer;">Save changes</button>
@@ -7574,6 +7727,33 @@ function removeFoodDiaryItem(button) {
 }
 
 function addFoodDiaryItem(entryIndex) {
+    const container = document.getElementById(`foodDiaryItems-${entryIndex}`);
+    const input = document.getElementById(`foodDiaryAddSearch-${entryIndex}`);
+    const query = String(input?.value || "").trim();
+    const food = foods.find(item => item.name.toLowerCase() === query.toLowerCase());
+    if (!container || !input) return;
+    if (!food) {
+        input.setCustomValidity("Choose a food from the suggestions.");
+        input.reportValidity();
+        return;
+    }
+
+    const units = getLookupServingUnits(food);
+    const serving = units.find(unit =>
+        unit.key === getDefaultLookupUnitKey(food, units)
+    ) || units[0];
+    if (!serving) return;
+
+    container.insertAdjacentHTML("beforeend", renderFoodDiaryEditItem({
+        food: food.name,
+        portion: `1 × ${serving.mealLabel}`,
+        carbs: serving.carbs,
+        calories: serving.calories
+    }));
+    input.value = "";
+}
+
+function addFoodDiaryCustomItem(entryIndex) {
     const container = document.getElementById(`foodDiaryItems-${entryIndex}`);
     if (!container) return;
     container.insertAdjacentHTML("beforeend", renderFoodDiaryEditItem({
@@ -7607,15 +7787,29 @@ function saveFoodDiaryEntryEdits(entryIndex) {
     const items = [];
     for (const row of rows) {
         const food = row.querySelector('[data-field="food"]')?.value.trim() || "";
-        const portion = row.querySelector('[data-field="portion"]')?.value.trim() || "";
+        const isCustom = row.dataset.mode === "custom";
+        const portion = row.querySelector(
+            isCustom ? '[data-field="custom-portion"]' : '[data-field="portion"]'
+        )?.value.trim() || "";
         const carbsText = row.querySelector('[data-field="carbs"]')?.value.trim() || "";
         const caloriesText = row.querySelector('[data-field="calories"]')?.value.trim() || "";
         const carbs = Number(carbsText);
         const calories = caloriesText === "" ? null : Number(caloriesText);
+        const foodDefinition = isCustom
+            ? null
+            : foods.find(entry => entry.name === food);
+        const servingKey = row.querySelector('[data-field="serving"]')?.value;
+        const serving = foodDefinition && getLookupServingUnits(foodDefinition)
+            .find(unit => unit.key === servingKey);
+        const quantity = isCustom ? 1 : readQuantityParts(
+            row.dataset.quantityWholeId,
+            row.dataset.quantityFractionId
+        );
 
         if (
             !food ||
             !portion ||
+            (!isCustom && (!foodDefinition || !serving || quantity == null)) ||
             carbsText === "" ||
             !Number.isFinite(carbs) ||
             carbs < 0 ||
@@ -7664,6 +7858,9 @@ function openFoodDiary() {
     }).join("");
 
     showScreen("My Food Diary", `
+        <datalist id="foodDiaryFoodOptions">
+            ${foods.map(food => `<option value="${escapeHTML(food.name)}"></option>`).join("")}
+        </datalist>
         <div style="background:#FFFDF7;border:2px solid #D9E1D1;border-radius:24px;padding:20px;margin-bottom:15px;">
             <p style="color:#596454;font-size:14px;line-height:1.5;margin:0 0 10px;">Saved on this device. Carb and calorie amounts are estimates; calories may be unavailable for some foods.</p>
             ${foodDiaryEntries.length ? entriesHTML : `<p style="color:#687064;">No diary entries yet. Add a meal from Build a Meal.</p>`}

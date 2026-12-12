@@ -5675,21 +5675,19 @@ function openBuildMeal(clearExisting = true) {
 
             ${createSearch()}
 
-            <p style="color:#687064;font-size:13px;line-height:1.5;margin:-8px 0 14px;">
-                Generic food amounts are estimates. If an amount shows 0 g, it may still contain a small amount of carbs. Check the package label when available.
-            </p>
-
-
             ${brandedFoodFormHTML()}
 
+            <p style="color:#687064;font-size:13px;line-height:1.5;margin:0 0 14px;">
+                Generic carb and calorie amounts are estimates. A value of 0 g may still include a small amount of carbs, and calories may be unavailable for some foods. Check the package label when available.
+            </p>
 
-            <div id="mealTotal"></div>
             <div id="mealList"></div>
+            <div id="mealTotal"></div>
             <div id="mealActions"></div>
-                <div id="currentMealRecipeCard" style="background:#E4EBDD;border:2px solid #D9E1D1;border-radius:20px;padding:16px;margin:12px 0;">
-    <div style="font-family:Caveat,cursive;font-size:30px;color:#294A1D;margin-bottom:4px;">
+            <details id="currentMealRecipeCard" style="background:#E4EBDD;border:2px solid #D9E1D1;border-radius:20px;padding:16px;margin:12px 0;">
+    <summary style="font-family:Caveat,cursive;font-size:30px;color:#294A1D;cursor:pointer;">
         Save This Meal
-    </div>
+    </summary>
 
     <p style="margin:0 0 12px;color:#687064;font-size:13px;line-height:1.5;">
         Give this meal a name and save it to My Recipes so you can find it again later.
@@ -5796,8 +5794,7 @@ function openBuildMeal(clearExisting = true) {
         id="currentMealRecipeStatus"
         style="margin:10px 0 0;color:#294A1D;font-size:13px;font-weight:700;"
     ></p>
-</div>
-</div>
+</details>
             <button type="button" onclick="openMyCruncher(); setActiveNav(0);" style="display:block;width:100%;margin:22px 0 8px;padding:13px 16px;border:2px solid #3F6F2A;border-radius:16px;background:#FFFFFF;color:#294A1D;font:inherit;font-weight:800;cursor:pointer;">Go to My Recipes</button>
 
         `
@@ -6565,22 +6562,7 @@ function renderFoodResultsForMeal(query) {
 
 
     if (!search) {
-
-        container.innerHTML = `
-
-            <div style="
-                background: #E4EBDD;
-                border-radius: 22px;
-                padding: 16px;
-                text-align: center;
-                color: #687064;
-                font-weight: 700;
-                margin-bottom: 16px;
-            ">
-                Search for a food or drink to add it to My Meal.
-            </div>
-
-        `;
+        container.innerHTML = "";
 
         return;
 
@@ -6909,17 +6891,7 @@ function renderMeal() {
 
         list.innerHTML = `
 
-            <h2 style="
-                color: #294A1D;
-                font-family: Caveat, cursive;
-                font-size: 32px;
-                background: #E4EBDD;
-                border: 2px solid #D9E1D1;
-                border-radius: 20px;
-                padding: 10px 16px;
-                margin: 8px 0 12px;
-                text-align: center;
-            ">
+            <h2 style="color:#294A1D;font-family:Caveat,cursive;font-size:30px;margin:18px 0 8px;">
                 My Meal
             </h2>
 
@@ -6989,13 +6961,7 @@ function renderMeal() {
                             <h3 ${isDrinkMealItem(item) ? 'id="mealDrinksHeading"' : ''} style="color:#294A1D;font-size:19px;margin:14px 2px 9px;">${isDrinkMealItem(item) ? "Drinks" : "Foods"}</h3>
                         ` : ""}
 
-                        <div style="
-                            background: #FFFDF7;
-                            border: 2px solid #D9E1D1;
-                            border-radius: 22px;
-                            padding: 14px;
-                            margin-bottom: 10px;
-                        ">
+                        <div style="background:transparent;border:0;border-bottom:1px solid #D9E1D1;border-radius:0;padding:14px 0;margin-bottom:0;">
 
                             <div style="
                                 display: flex;
@@ -7207,44 +7173,36 @@ function renderMeal() {
 
 
     total.innerHTML = `
-
-        <div class="carb-total-panel" style="
-            background: #24364B;
-            color: #FFFFFF;
-            border-radius: 26px;
-            padding: 20px;
-            margin-top: 18px;
-            text-align: center;
-        ">
-
-            <div style="
-                font-family: Caveat, cursive;
-                font-size: 34px;
-            ">
-                Total Carbs
+        <div class="carb-total-panel" style="background:#24364B;color:#FFFFFF;border-radius:20px;padding:18px;margin-top:18px;">
+            <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;text-align:center;">
+                <div>
+                    <div style="font-family:Caveat,cursive;font-size:28px;">Total Carbs</div>
+                    <div style="font-size:34px;font-weight:800;">${formatCarbs(totalCarbs)}g</div>
+                </div>
+                <div>
+                    <div style="font-family:Caveat,cursive;font-size:28px;">Total Calories</div>
+                    <div style="font-size:34px;font-weight:800;">${Math.round(totalCalories)} cal</div>
+                </div>
             </div>
-
-
-            <div style="
-                font-size: 38px;
-                font-weight: 800;
-            ">
-                ${formatCarbs(totalCarbs)}g
-            </div>
-
-            <div style="font-family:Caveat,cursive;font-size:30px;margin-top:12px;">
-                Total Calories
-            </div>
-            <div style="font-size:34px;font-weight:800;">
-                ${Math.round(totalCalories)} cal
-            </div>
-            <p style="color:#F2F4EC;font-size:13px;line-height:1.45;margin:7px 0 0;">
-                ${caloriesComplete ? "Calories for all items, including drinks." : "Incomplete total — some items do not have calorie information yet. This is the recorded subtotal."}
+            <p style="color:#F2F4EC;font-size:13px;line-height:1.45;margin:8px 0 0;text-align:center;">
+                ${caloriesComplete ? "Calories for all items, including drinks." : "Incomplete calorie total — this is the recorded subtotal."}
             </p>
-            <p style="color:#F2F4EC;font-size:11px;line-height:1.4;margin:5px 0 0;opacity:.9;">Calorie values are rounded references. Packaged foods may vary; use the package label when available.</p>
-
-        </div>
-        ${hasFoods ? `<div id="mealAverageCard" class="carb-total-panel" style="background:#24364B;color:#FFFFFF;border-radius:26px;padding:20px;margin-top:12px;text-align:center;"><div style="font-family:Caveat,cursive;font-size:34px;">Average Carbs Per Plate</div><div id="mealCarbsPerServing" aria-live="polite" style="font-size:38px;font-weight:800;line-height:1.2;">${formatCarbs(plateCarbs / mealServingCount)}g</div><p style="color:#F2F4EC;font-size:14px;line-height:1.5;margin:8px 0 14px;">Average carbs from foods on each plate. Drinks are included in Total Carbs above, but not in this plate estimate.</p><div style="display:flex;justify-content:center;align-items:center;gap:10px;flex-wrap:wrap;"><label for="mealServingCount" style="font-weight:800;">Divide food by people / plates:</label><input id="mealServingCount" type="number" min="1" max="100" step="1" value="${mealServingCount}" oninput="updateMealServingCount(this.value)" style="width:105px;padding:10px;border:2px solid #D9E1D1;border-radius:9px;background:#FFFDF7;color:#294A1D;font:inherit;font-weight:800;"></div></div>` : ""}`;
+            <p style="color:#F2F4EC;font-size:11px;line-height:1.4;margin:5px 0 0;opacity:.9;text-align:center;">Calorie values are rounded references. Packaged foods may vary; use the package label when available.</p>
+            ${hasFoods ? `
+                <div style="border-top:1px solid rgba(255,255,255,.28);margin-top:14px;padding-top:12px;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;">
+                    <div>
+                        <div style="font-weight:800;">Carbs per plate</div>
+                        <div id="mealCarbsPerServing" aria-live="polite" style="font-size:26px;font-weight:800;">${formatCarbs(plateCarbs / mealServingCount)}g</div>
+                        <div style="color:#F2F4EC;font-size:12px;">Drinks are included in totals, not this plate estimate.</div>
+                    </div>
+                    <label for="mealServingCount" style="display:flex;align-items:center;gap:8px;font-weight:800;">
+                        Divide into
+                        <input id="mealServingCount" type="number" min="1" max="100" step="1" value="${mealServingCount}" oninput="updateMealServingCount(this.value)" aria-label="Number of plates or servings" style="width:76px;padding:9px;border:2px solid #D9E1D1;border-radius:9px;background:#FFFDF7;color:#294A1D;font:inherit;font-weight:800;">
+                        plates
+                    </label>
+                </div>
+            ` : ""}
+        </div>`;
 
     const actions = document.getElementById("mealActions");
     if (actions) {
@@ -7258,11 +7216,6 @@ function renderMeal() {
                 <button type="button" onclick="recordMealToDiary()" style="width:100%;margin-top:10px;padding:12px;border:0;border-radius:12px;background:#3F6F2A;color:white;font:inherit;font-weight:800;cursor:pointer;">Add to Diary</button>
                 <p id="diarySaveStatus" role="status" aria-live="polite" style="color:#596454;font-size:12px;margin:8px 0 0;"></p>
             </div>` : "";
-    }
-    const averageCard = document.getElementById("mealAverageCard");
-    if (averageCard && hasFoods) {
-        const drinksHeading = document.getElementById("mealDrinksHeading");
-        list.insertBefore(averageCard, drinksHeading || null);
     }
 }
 function updateMealServingCount(value) {

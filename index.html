@@ -7260,7 +7260,10 @@ function recordMealToDiary() {
         portion: `${Number(item.quantity || 1)} × ${item.servingLabel || "serving"}`,
         carbs:
             Number(item.carbsPerServing ?? item.carbs ?? 0) *
-            Number(item.quantity || 1)
+            Number(item.quantity || 1),
+        calories: item.caloriesPerServing == null
+            ? null
+            : Number(item.caloriesPerServing) * Number(item.quantity || 1)
     }));
 
     if (!saveFoodDiaryEntry(mealType, entries)) return;
@@ -7276,12 +7279,25 @@ function recordMealToDiary() {
 function saveFoodDiaryEntry(mealType, items) {
     if (!appPreferences.diaryEnabled || !Array.isArray(items) || !items.length) return false;
 
+    const savedItems = items.map(item => ({
+        food: String(item.food || "Food"),
+        portion: String(item.portion || "1 serving"),
+        carbs: Number(item.carbs) || 0,
+        calories: item.calories == null || !Number.isFinite(Number(item.calories))
+            ? null
+            : Number(item.calories)
+    }));
+    const caloriesComplete = savedItems.every(item => item.calories != null);
+
     foodDiaryEntries.push({
         id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
         date: new Date().toISOString(),
         mealType: mealType || "Meal",
-        items,
-        totalCarbs: items.reduce((sum, item) => sum + (Number(item.carbs) || 0), 0)
+        items: savedItems,
+        totalCarbs: savedItems.reduce((sum, item) => sum + item.carbs, 0),
+        totalCalories: caloriesComplete
+            ? savedItems.reduce((sum, item) => sum + item.calories, 0)
+            : null
     });
 
     localStorage.setItem("carbCruncherDiary", JSON.stringify(foodDiaryEntries));
@@ -7296,7 +7312,10 @@ function recordCookAsYouGoToDiary() {
         return {
             food: ingredient.name,
             portion: `${quantity} × ${ingredient.servingLabel || "serving"}`,
-            carbs: Number(ingredient.carbsPerServing) * quantity
+            carbs: Number(ingredient.carbsPerServing) * quantity,
+            calories: ingredient.caloriesPerServing == null
+                ? null
+                : Number(ingredient.caloriesPerServing) * quantity
         };
     });
 
@@ -7315,13 +7334,15 @@ function recordSavedRecipeToDiary(id, statusId) {
     const ingredients = draft?.ingredients || recipe.ingredients || [];
     const servings = Math.max(1, Number(draft?.servings ?? recipe.servings) || 1);
     const carbs = mealIdeaNutrition({ingredients}) / servings;
+    const calories = mealIdeaCalories({ingredients});
     const name = String(draft?.name || recipe.name || "Saved recipe");
     const portion = draft?.portion || recipe.portion || "serving";
     const category = draft?.category || recipe.category || "Meal";
     if (!saveFoodDiaryEntry(category, [{
         food: name,
         portion: `1 ${recipePortionLabel(portion, 1)}`,
-        carbs
+        carbs,
+        calories: calories.complete ? calories.total / servings : null
     }])) return;
 
     const status = document.getElementById(statusId);
@@ -7355,14 +7376,268 @@ function recordMealIdeaToDiary(index, statusId) {
         "servings";
     const portion = String(batchPortion).replace(/s$/i, "");
     const carbs = mealIdeaNutrition({ingredients}) / servings;
+    const calories = mealIdeaCalories({ingredients});
     if (!saveFoodDiaryEntry(category, [{
         food: name,
         portion: `1 ${portion}`,
-        carbs
+        carbs,
+        calories: calories.complete ? calories.total / servings : null
     }])) return;
 
     const status = document.getElementById(statusId);
     if (status) status.textContent = "Saved to My Food Diary.";
+}
+
+function getFoodDiaryItemCalories(item) {
+    if (!item || typeof item !== "object") return null;
+
+    if (Object.prototype.hasOwnProperty.call(item, "calories")) {
+        const calories = item.calories == null ? null : Number(item.calories);
+        return calories != null && Number.isFinite(calories) && calories >= 0
+            ? calories
+            : null;
+    }
+
+    const food = foods.find(entry => entry.name === item.food);
+    if (!food) return null;
+
+    const portion = String(item.portion || "").trim();
+    const quantityMatch = portion.match(/^(\d+(?:\.\d+)?)\s*[×x]\s*(.*?)\s*$/i);
+    const quantity = quantityMatch ? Number(quantityMatch[1]) : 1;
+    const servingLabel = quantityMatch ? quantityMatch[2] : portion;
+    if (!(quantity > 0) || !servingLabel) return null;
+
+    const serving = getLookupServingUnits(food).find(entry =>
+        entry.mealLabel === servingLabel ||
+        entry.label === servingLabel ||
+        entry.sourceLabel === servingLabel
+    ) || getUniqueMealServings(food).find(entry =>
+        entry.originalLabel === servingLabel ||
+        entry.label === servingLabel
+    );
+    const calories = serving?.calories ??
+        (servingLabel === food.serving && food.calories != null
+            ? Number(food.calories)
+            : null);
+
+    return calories != null && Number.isFinite(Number(calories))
+        ? Number(calories) * quantity
+        : null;
+}
+
+function getFoodDiaryEntryCalories(entry) {
+    const items = Array.isArray(entry.items) ? entry.items : [];
+    const storedTotal = entry.totalCalories == null ? null : Number(entry.totalCalories);
+    if (storedTotal != null && Number.isFinite(storedTotal) && storedTotal >= 0) {
+        return { complete: true, total: storedTotal, subtotal: storedTotal };
+    }
+
+    const itemCalories = items.map(getFoodDiaryItemCalories);
+    const subtotal = itemCalories.reduce((sum, calories) => sum + (calories ?? 0), 0);
+    const complete = items.length > 0 && itemCalories.every(calories => calories != null);
+
+    return { complete, total: complete ? subtotal : null, subtotal };
+}
+
+function getFoodDiaryEntryCarbs(entry) {
+    const storedTotal = entry.totalCarbs == null ? null : Number(entry.totalCarbs);
+    if (storedTotal != null && Number.isFinite(storedTotal)) return storedTotal;
+
+    return (Array.isArray(entry.items) ? entry.items : [])
+        .reduce((sum, item) => sum + (Number(item.carbs) || 0), 0);
+}
+
+function getFoodDiaryDateInfo(value) {
+    const date = new Date(value);
+    if (!Number.isFinite(date.getTime())) {
+        return {
+            date: null,
+            key: "unknown-date",
+            dateLabel: "Date unavailable",
+            timeLabel: "Time unavailable",
+            datetime: ""
+        };
+    }
+
+    return {
+        date,
+        key: `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`,
+        dateLabel: date.toLocaleDateString(undefined, {
+            weekday: "long",
+            year: "numeric",
+            month: "long",
+            day: "numeric"
+        }),
+        timeLabel: date.toLocaleTimeString(undefined, {
+            hour: "numeric",
+            minute: "2-digit"
+        }),
+        datetime: date.toISOString()
+    };
+}
+
+function getFoodDiaryDateTimeInput(value) {
+    const date = new Date(value);
+    if (!Number.isFinite(date.getTime())) return "";
+    return new Date(date.getTime() - date.getTimezoneOffset() * 60000)
+        .toISOString()
+        .slice(0, 16);
+}
+
+function renderFoodDiaryEditItem(item) {
+    const calories = getFoodDiaryItemCalories(item);
+
+    return `
+        <div data-diary-item style="background:white;border:1px solid #D9E1D1;border-radius:12px;padding:12px;margin-top:10px;">
+            <label style="display:block;color:#294A1D;font-size:13px;font-weight:800;">Food
+                <input data-field="food" value="${escapeHTML(item.food || "")}" required style="display:block;box-sizing:border-box;width:100%;margin-top:4px;padding:9px;border:1px solid #C8D3C0;border-radius:8px;font:inherit;">
+            </label>
+            <label style="display:block;color:#294A1D;font-size:13px;font-weight:800;margin-top:9px;">Portion
+                <input data-field="portion" value="${escapeHTML(item.portion || "")}" required style="display:block;box-sizing:border-box;width:100%;margin-top:4px;padding:9px;border:1px solid #C8D3C0;border-radius:8px;font:inherit;">
+            </label>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:9px;margin-top:9px;">
+                <label style="color:#294A1D;font-size:13px;font-weight:800;">Estimated carbs (g)
+                    <input data-field="carbs" type="number" min="0" step="0.1" value="${item.carbs == null ? "" : escapeHTML(item.carbs)}" required style="display:block;box-sizing:border-box;width:100%;margin-top:4px;padding:9px;border:1px solid #C8D3C0;border-radius:8px;font:inherit;">
+                </label>
+                <label style="color:#294A1D;font-size:13px;font-weight:800;">Estimated calories
+                    <input data-field="calories" type="number" min="0" step="1" value="${calories == null ? "" : escapeHTML(calories)}" placeholder="Unavailable" style="display:block;box-sizing:border-box;width:100%;margin-top:4px;padding:9px;border:1px solid #C8D3C0;border-radius:8px;font:inherit;">
+                </label>
+            </div>
+            <button type="button" onclick="removeFoodDiaryItem(this)" style="border:0;background:#F2E8E0;color:#7A4637;border-radius:8px;padding:7px 10px;font-weight:800;margin-top:10px;cursor:pointer;">Remove item</button>
+        </div>
+    `;
+}
+
+function renderFoodDiaryEntry(entry, entryIndex, dateInfo) {
+    const items = Array.isArray(entry.items) ? entry.items : [];
+    const calories = getFoodDiaryEntryCalories(entry);
+    const calorieEstimate = calories.complete
+        ? `${Math.round(calories.total)} cal`
+        : calories.subtotal > 0
+            ? `Incomplete · ${Math.round(calories.subtotal)} cal known`
+            : "Unavailable";
+    const mealType = String(entry.mealType || "Meal");
+    const mealOptions = ["Breakfast", "Lunch", "Dinner", "Snack", "Meal"];
+    if (!mealOptions.includes(mealType)) mealOptions.unshift(mealType);
+
+    return `
+        <article style="background:#FFFDF7;border:2px solid #D9E1D1;border-radius:18px;padding:15px;margin-bottom:12px;">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;">
+                <div style="display:flex;gap:20px;flex-wrap:wrap;">
+                    <div><div style="color:#687064;font-size:12px;font-weight:800;">Meal</div><strong style="color:#294A1D;font-size:17px;">${escapeHTML(mealType)}</strong></div>
+                    <div><div style="color:#687064;font-size:12px;font-weight:800;">Time</div><time datetime="${escapeHTML(dateInfo.datetime)}" style="color:#263025;font-weight:700;">${escapeHTML(dateInfo.timeLabel)}</time></div>
+                </div>
+                <button type="button" onclick="toggleFoodDiaryEditor(${entryIndex})" style="border:1px solid #C8D3C0;background:white;color:#294A1D;border-radius:9px;padding:8px 11px;font-weight:800;cursor:pointer;">Edit entry</button>
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:9px;margin-top:13px;">
+                <div style="background:#E4EBDD;border-radius:11px;padding:10px 12px;"><div style="color:#596454;font-size:12px;font-weight:800;">Carb estimate</div><strong style="color:#294A1D;font-size:18px;">${formatCarbs(getFoodDiaryEntryCarbs(entry))} g</strong></div>
+                <div style="background:#E8EEF4;border-radius:11px;padding:10px 12px;"><div style="color:#596454;font-size:12px;font-weight:800;">Calorie estimate</div><strong style="color:#294A1D;font-size:18px;">${escapeHTML(calorieEstimate)}</strong></div>
+            </div>
+            <div style="margin-top:12px;">
+                ${items.length ? items.map(item => {
+                    const itemCalories = getFoodDiaryItemCalories(item);
+                    return `<div style="display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid #E8E8E0;flex-wrap:wrap;"><div><strong style="color:#294A1D;">${escapeHTML(item.food || "Food")}</strong><div style="color:#687064;font-size:13px;">${escapeHTML(item.portion || "1 serving")}</div></div><div style="text-align:right;color:#596454;font-size:13px;">${formatCarbs(Number(item.carbs) || 0)} g carbs<br>${itemCalories == null ? "Calories unavailable" : `${Math.round(itemCalories)} cal`}</div></div>`;
+                }).join("") : `<p style="color:#687064;margin:8px 0;">No items saved.</p>`}
+            </div>
+            <div id="foodDiaryEdit-${entryIndex}" style="display:none;background:#F4F6F1;border-radius:12px;padding:14px;margin-top:14px;">
+                <h3 style="color:#294A1D;font-size:17px;margin:0 0 10px;">Edit diary entry</h3>
+                <label style="display:block;color:#294A1D;font-size:13px;font-weight:800;">Date and time
+                    <input id="foodDiaryDate-${entryIndex}" type="datetime-local" value="${escapeHTML(getFoodDiaryDateTimeInput(entry.date))}" required style="display:block;box-sizing:border-box;width:100%;margin-top:4px;padding:9px;border:1px solid #C8D3C0;border-radius:8px;font:inherit;">
+                </label>
+                <label style="display:block;color:#294A1D;font-size:13px;font-weight:800;margin-top:9px;">Meal
+                    <select id="foodDiaryMeal-${entryIndex}" style="display:block;box-sizing:border-box;width:100%;margin-top:4px;padding:9px;border:1px solid #C8D3C0;border-radius:8px;font:inherit;">
+                        ${mealOptions.map(option => `<option value="${escapeHTML(option)}" ${option === mealType ? "selected" : ""}>${escapeHTML(option)}</option>`).join("")}
+                    </select>
+                </label>
+                <div id="foodDiaryItems-${entryIndex}">
+                    ${items.map(item => renderFoodDiaryEditItem(item)).join("")}
+                </div>
+                <button type="button" onclick="addFoodDiaryItem(${entryIndex})" style="border:1px solid #C8D3C0;background:white;color:#294A1D;border-radius:8px;padding:8px 10px;font-weight:800;margin-top:10px;cursor:pointer;">Add food</button>
+                <p id="foodDiaryEditStatus-${entryIndex}" role="status" aria-live="polite" style="color:#7A4637;font-size:13px;margin:8px 0 0;"></p>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">
+                    <button type="button" onclick="saveFoodDiaryEntryEdits(${entryIndex})" style="border:0;background:#3F6F2A;color:white;border-radius:9px;padding:9px 12px;font-weight:800;cursor:pointer;">Save changes</button>
+                    <button type="button" onclick="toggleFoodDiaryEditor(${entryIndex})" style="border:1px solid #C8D3C0;background:white;color:#294A1D;border-radius:9px;padding:9px 12px;font-weight:800;cursor:pointer;">Cancel</button>
+                </div>
+            </div>
+        </article>
+    `;
+}
+
+function toggleFoodDiaryEditor(entryIndex) {
+    const editor = document.getElementById(`foodDiaryEdit-${entryIndex}`);
+    if (!editor) return;
+    editor.style.display = editor.style.display === "none" ? "block" : "none";
+}
+
+function removeFoodDiaryItem(button) {
+    button.closest("[data-diary-item]")?.remove();
+}
+
+function addFoodDiaryItem(entryIndex) {
+    const container = document.getElementById(`foodDiaryItems-${entryIndex}`);
+    if (!container) return;
+    container.insertAdjacentHTML("beforeend", renderFoodDiaryEditItem({
+        food: "",
+        portion: "",
+        carbs: "",
+        calories: null
+    }));
+}
+
+function saveFoodDiaryEntryEdits(entryIndex) {
+    const entry = foodDiaryEntries[entryIndex];
+    const dateInput = document.getElementById(`foodDiaryDate-${entryIndex}`);
+    const mealInput = document.getElementById(`foodDiaryMeal-${entryIndex}`);
+    const itemsContainer = document.getElementById(`foodDiaryItems-${entryIndex}`);
+    const status = document.getElementById(`foodDiaryEditStatus-${entryIndex}`);
+    if (!entry || !dateInput || !mealInput || !itemsContainer || !status) return;
+
+    const date = new Date(dateInput.value);
+    if (!dateInput.value || !Number.isFinite(date.getTime())) {
+        status.textContent = "Enter a valid date and time.";
+        return;
+    }
+
+    const rows = [...itemsContainer.querySelectorAll("[data-diary-item]")];
+    if (!rows.length) {
+        status.textContent = "Add at least one food to this diary entry.";
+        return;
+    }
+
+    const items = [];
+    for (const row of rows) {
+        const food = row.querySelector('[data-field="food"]')?.value.trim() || "";
+        const portion = row.querySelector('[data-field="portion"]')?.value.trim() || "";
+        const carbsText = row.querySelector('[data-field="carbs"]')?.value.trim() || "";
+        const caloriesText = row.querySelector('[data-field="calories"]')?.value.trim() || "";
+        const carbs = Number(carbsText);
+        const calories = caloriesText === "" ? null : Number(caloriesText);
+
+        if (
+            !food ||
+            !portion ||
+            carbsText === "" ||
+            !Number.isFinite(carbs) ||
+            carbs < 0 ||
+            (calories !== null && (!Number.isFinite(calories) || calories < 0))
+        ) {
+            status.textContent = "Enter a food, portion, and valid carb estimate. Calories can be left blank when unavailable.";
+            return;
+        }
+
+        items.push({ food, portion, carbs, calories });
+    }
+
+    entry.date = date.toISOString();
+    entry.mealType = mealInput.value || "Meal";
+    entry.items = items;
+    entry.totalCarbs = items.reduce((sum, item) => sum + item.carbs, 0);
+    entry.totalCalories = items.every(item => item.calories != null)
+        ? items.reduce((sum, item) => sum + item.calories, 0)
+        : null;
+
+    localStorage.setItem("carbCruncherDiary", JSON.stringify(foodDiaryEntries));
+    openFoodDiary();
 }
 
 function openFoodDiary() {
@@ -7371,13 +7646,30 @@ function openFoodDiary() {
         return;
     }
 
+    const orderedEntries = foodDiaryEntries
+        .map((entry, index) => ({ entry, index }))
+        .sort((a, b) => {
+            const aTime = new Date(a.entry.date).getTime() || 0;
+            const bTime = new Date(b.entry.date).getTime() || 0;
+            return bTime - aTime || b.index - a.index;
+        });
+    let lastDateKey = null;
+    const entriesHTML = orderedEntries.map(({ entry, index }) => {
+        const dateInfo = getFoodDiaryDateInfo(entry.date);
+        const heading = dateInfo.key === lastDateKey
+            ? ""
+            : `<h2 style="color:#294A1D;font-size:18px;margin:18px 0 9px;">${escapeHTML(dateInfo.dateLabel)}</h2>`;
+        lastDateKey = dateInfo.key;
+        return `${heading}${renderFoodDiaryEntry(entry, index, dateInfo)}`;
+    }).join("");
+
     showScreen("My Food Diary", `
         <div style="background:#FFFDF7;border:2px solid #D9E1D1;border-radius:24px;padding:20px;margin-bottom:15px;">
-            <p style="color:#596454;font-size:14px;line-height:1.5;margin:0 0 10px;">Saved on this device. Carb amounts are estimates. Entries include foods and portions only; this app does not calculate other nutrition facts.</p>
-            ${foodDiaryEntries.length ? [...foodDiaryEntries].reverse().map(entry=>`<div style="padding:12px 0;border-bottom:1px solid #D9E1D1;"><strong style="color:#294A1D;">${escapeHTML(entry.mealType)} · ${escapeHTML(new Date(entry.date).toLocaleString())}</strong><div style="color:#596454;font-size:14px;line-height:1.5;margin-top:5px;">${entry.items.map(item=>`${escapeHTML(item.portion)} ${escapeHTML(item.food)} (${formatCarbs(item.carbs)}g)`).join(" · ")}</div><strong style="display:block;color:#3F6F2A;margin-top:5px;">Meal estimate: ${formatCarbs(entry.totalCarbs)}g carbs</strong></div>`).join("") : `<p style="color:#687064;">No diary entries yet. Add a meal from Build a Meal.</p>`}
+            <p style="color:#596454;font-size:14px;line-height:1.5;margin:0 0 10px;">Saved on this device. Carb and calorie amounts are estimates; calories may be unavailable for some foods.</p>
+            ${foodDiaryEntries.length ? entriesHTML : `<p style="color:#687064;">No diary entries yet. Add a meal from Build a Meal.</p>`}
             <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;">
-                <button onclick="exportFoodDiary()" ${foodDiaryEntries.length?'':'disabled'} style="border:0;background:#3F6F2A;color:white;border-radius:9px;padding:9px 11px;font-weight:800;">Export diary as CSV</button>
-                <button onclick="clearFoodDiary()" ${foodDiaryEntries.length?'':'disabled'} style="border:0;background:#F2E8E0;color:#7A4637;border-radius:9px;padding:9px 11px;font-weight:800;">Clear diary</button>
+                <button type="button" onclick="exportFoodDiary()" ${foodDiaryEntries.length ? "" : "disabled"} style="border:0;background:#3F6F2A;color:white;border-radius:9px;padding:9px 11px;font-weight:800;">Export diary as CSV</button>
+                <button type="button" onclick="clearFoodDiary()" ${foodDiaryEntries.length ? "" : "disabled"} style="border:0;background:#F2E8E0;color:#7A4637;border-radius:9px;padding:9px 11px;font-weight:800;">Clear diary</button>
             </div>
         </div>
     `);
@@ -7386,20 +7678,28 @@ function openFoodDiary() {
 function exportFoodDiary() {
 
     const rows = [
-        ["Date and time", "Meal", "Food", "Portion", "Estimated carbs (g)"]
+        ["Date", "Time", "Meal", "Food", "Portion", "Estimated carbs (g)", "Estimated calories (cal)"]
     ];
 
-    foodDiaryEntries.forEach(entry =>
-        entry.items.forEach(item =>
+    foodDiaryEntries.forEach(entry => {
+        const dateInfo = getFoodDiaryDateInfo(entry.date);
+        const dateLabel = dateInfo.date
+            ? dateInfo.date.toLocaleDateString()
+            : "";
+        const items = Array.isArray(entry.items) ? entry.items : [];
+        items.forEach(item => {
+            const calories = getFoodDiaryItemCalories(item);
             rows.push([
-                new Date(entry.date).toLocaleString(),
+                dateLabel,
+                dateInfo.timeLabel,
                 entry.mealType,
                 item.food,
                 item.portion,
-                formatCarbs(item.carbs)
-            ])
-        )
-    );
+                formatCarbs(Number(item.carbs) || 0),
+                calories == null ? "" : Math.round(calories)
+            ]);
+        });
+    });
 
     const csv = rows
         .map(row =>
@@ -7434,24 +7734,6 @@ function clearFoodDiary() {
     );
 
     openFoodDiary();
-}
-
-function openFoodDiary() {
-    if (!appPreferences.diaryEnabled) {
-        openSettings();
-        return;
-    }
-
-    showScreen("My Food Diary", `
-        <div style="background:#FFFDF7;border:2px solid #D9E1D1;border-radius:24px;padding:20px;margin-bottom:15px;">
-            <p style="color:#596454;font-size:14px;line-height:1.5;margin:0 0 10px;">Saved on this device. Carb amounts are estimates. Entries include foods and portions only; this app does not calculate other nutrition facts.</p>
-            ${foodDiaryEntries.length ? [...foodDiaryEntries].reverse().map(entry=>`<div style="padding:12px 0;border-bottom:1px solid #D9E1D1;"><strong style="color:#294A1D;">${escapeHTML(entry.mealType)} · ${escapeHTML(new Date(entry.date).toLocaleString())}</strong><div style="color:#596454;font-size:14px;line-height:1.5;margin-top:5px;">${entry.items.map(item=>`${escapeHTML(item.portion)} ${escapeHTML(item.food)} (${formatCarbs(item.carbs)}g)`).join(" · ")}</div><strong style="display:block;color:#3F6F2A;margin-top:5px;">Meal estimate: ${formatCarbs(entry.totalCarbs)}g carbs</strong></div>`).join("") : `<p style="color:#687064;">No diary entries yet. Add a meal from Build a Meal.</p>`}
-            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;">
-                <button type="button" onclick="exportFoodDiary()" ${foodDiaryEntries.length ? "" : "disabled"} style="border:0;background:#3F6F2A;color:white;border-radius:9px;padding:9px 11px;font-weight:800;">Export diary as CSV</button>
-                <button type="button" onclick="clearFoodDiary()" ${foodDiaryEntries.length ? "" : "disabled"} style="border:0;background:#F2E8E0;color:#7A4637;border-radius:9px;padding:9px 11px;font-weight:800;">Clear diary</button>
-            </div>
-        </div>
-    `);
 }
 
 /* =========================================================
@@ -10214,7 +10496,7 @@ function openSettings() {
         <div style="background:#FFFDF7;border:2px solid #D9E1D1;border-radius:25px;padding:20px;margin-bottom:16px;">
             <h2 style="color:#294A1D;font-size:23px;margin:0 0 8px;">Privacy and food diary</h2>
             <label style="display:flex;align-items:flex-start;gap:11px;color:#263025;font-size:16px;line-height:1.5;margin-top:12px;"><input id="diaryPreference" type="checkbox" ${appPreferences.diaryEnabled?'checked':''} onchange="saveAppPreferences()" style="width:21px;height:21px;flex:0 0 auto;margin-top:2px;">Keep a food diary on this device. I can add meals, review carb estimates, and export a report for my health care professional.</label>
-            <p style="color:#596454;font-size:14px;line-height:1.55;margin:8px 0 12px;">${appPreferences.diaryEnabled ? "Your diary records foods, portions, date and time, and estimated carbs on this device. It does not include calories, protein, or other nutrients this app does not calculate." : "The diary is off until you turn it on. It records foods, portions, date and time, and estimated carbs. It does not include calories, protein, or other nutrients this app does not calculate."}</p>
+            <p style="color:#596454;font-size:14px;line-height:1.55;margin:8px 0 12px;">${appPreferences.diaryEnabled ? "Your diary records foods, portions, date and time, and estimated carbs and calories on this device. Calorie estimates may be unavailable for some foods. It does not include protein or other nutrients this app does not calculate." : "The diary is off until you turn it on. It records foods, portions, date and time, and estimated carbs and calories. Calorie estimates may be unavailable for some foods. It does not include protein or other nutrients this app does not calculate."}</p>
             ${appPreferences.diaryEnabled ? `<button type="button" onclick="openFoodDiary()" style="border:0;background:#3F6F2A;color:white;border-radius:10px;padding:10px 14px;font-weight:800;cursor:pointer;">Open My Food Diary</button>` : ""}
             <label style="display:flex;align-items:flex-start;gap:11px;color:#263025;font-size:16px;line-height:1.5;margin-top:12px;"><input id="dataSharingPreference" type="checkbox" ${appPreferences.dataSharingConsent?'checked':''} onchange="saveAppPreferences()" style="width:21px;height:21px;flex:0 0 auto;margin-top:2px;">I would like to opt in to anonymous app-use data sharing if it becomes available.</label>
             <p style="color:#596454;font-size:14px;line-height:1.55;margin-top:8px;">Your food diary stays on this device. Recipes and preferences stay here unless you sign in and choose to save them to your account. If you choose to send feedback, the message goes through FormSubmit to the Carb Cruncher inbox; see <a href="https://formsubmit.co/privacy.pdf" target="_blank" rel="noopener" style="color:#294A1D;font-weight:800;">FormSubmit’s privacy policy</a>. Do not send medical or other private details. The separate data-sharing choice below does not transmit data in this app.</p>
